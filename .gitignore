@@ -1,0 +1,21 @@
+# Rust
+/target/
+**/target/
+Cargo.lock.bak
+*.rs.bk
+
+# WASM / Node
+/pkg/
+**/pkg/
+node_modules/
+dist/
+
+# Local env & scratch
+.env
+.env.local
+.env.*.local
+_scratch/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
