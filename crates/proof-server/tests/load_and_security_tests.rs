@@ -43,6 +43,7 @@ fn build_test_app(tenants: &[(&str, &str, u32)]) -> (Arc<AppState>, axum::Router
         metrics: MetricsRegistry::new(),
         admin_token_hash: Some(hash_bearer_token("squad-admin")),
         fixed_clock: Some(1_765_050_000),
+        writer: None,
     });
     let app = build_router(Arc::clone(&state));
     (state, app)

@@ -180,10 +180,17 @@ async fn post_stamp(
     )
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    state
-        .store
-        .insert_stamp(&auth.tenant.tenant_id, &receipt)
-        .map_err(|e| (StatusCode::CONFLICT, e.to_string()))?;
+    if let Some(ref writer) = state.writer {
+        writer
+            .submit(auth.tenant.tenant_id.clone(), receipt.clone())
+            .await
+            .map_err(|e| (StatusCode::CONFLICT, e.to_string()))?;
+    } else {
+        state
+            .store
+            .insert_stamp(&auth.tenant.tenant_id, &receipt)
+            .map_err(|e| (StatusCode::CONFLICT, e.to_string()))?;
+    }
 
     state.metrics.record_stamp(elapsed_us(t0));
 

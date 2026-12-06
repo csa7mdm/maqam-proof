@@ -32,6 +32,7 @@ fn test_state(store: Arc<SqliteStore>, admin_token: Option<&str>) -> Arc<AppStat
         metrics: MetricsRegistry::new(),
         admin_token_hash: admin_token.map(hash_bearer_token),
         fixed_clock: Some(1_765_030_000),
+        writer: None,
     })
 }
 
@@ -402,6 +403,85 @@ async fn tamper_evident_batch_chain_links_sequential_roots() {
         store.verify_tenant_batch_chain("chain-co"),
         Err(ProofError::InvalidMerkleProof(_))
     ));
+}
+
+#[tokio::test]
+async fn group_commit_coalescer_batches_writes_and_isolates_duplicates() {
+    let store: Arc<dyn ProofStore> = Arc::new(SqliteStore::open_in_memory().expect("sqlite"));
+    store
+        .create_tenant(&TenantRecord {
+            tenant_id: "gc-tenant".to_owned(),
+            brand_name: "GC".to_owned(),
+            api_key_hash: hash_bearer_token("key-gc"),
+            anchor_policy: "ots_only".to_owned(),
+            webhook_url: None,
+            webhook_secret: None,
+            rate_limit_per_min: 1000,
+            created_at_unix: 1_765_000_000,
+        })
+        .expect("tenant");
+
+    let writer = proof_server::writer::StampWriteCoalescer::spawn(
+        Arc::clone(&store),
+        64,
+        std::time::Duration::from_millis(2),
+    )
+    .expect("spawns writer");
+    let mut seed = [0x44u8; 32];
+    let state = Arc::new(AppState {
+        store: Arc::clone(&store),
+        signer: Arc::new(Ed25519Signer::from_seed_bytes("gc-key", &mut seed)),
+        anchor_provider: Arc::new(MockOtsProvider::new(1_765_090_000)),
+        tsa_provider: None,
+        rate_limiter: RateLimiter::new(),
+        metrics: MetricsRegistry::new(),
+        admin_token_hash: None,
+        fixed_clock: Some(1_765_090_000),
+        writer: Some(writer),
+    });
+    let app = build_router(state);
+
+    // Pre-seed one receipt_id so a duplicate in the concurrent burst gets 409 without poisoning others
+    let (st, _) = send_json(
+        &app,
+        "/v1/stamps",
+        Some("key-gc"),
+        &json!({ "digest": DualDigest::from_bytes(b"dup-seed"), "receipt_id": "rcpt_dup" }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+
+    let mut handles = Vec::new();
+    for i in 0..50usize {
+        let app_c = app.clone();
+        handles.push(tokio::spawn(async move {
+            let rid = if i == 25 {
+                "rcpt_dup".to_owned()
+            } else {
+                format!("rcpt_gc_{i}")
+            };
+            let (code, _) = send_json(
+                &app_c,
+                "/v1/stamps",
+                Some("key-gc"),
+                &json!({ "digest": DualDigest::from_bytes(rid.as_bytes()), "receipt_id": rid }),
+            )
+            .await;
+            code
+        }));
+    }
+
+    let mut created = 0usize;
+    let mut conflicts = 0usize;
+    for h in handles {
+        match h.await.expect("join") {
+            StatusCode::CREATED => created += 1,
+            StatusCode::CONFLICT => conflicts += 1,
+            other => panic!("unexpected status: {other}"),
+        }
+    }
+    assert_eq!(created, 49);
+    assert_eq!(conflicts, 1);
 }
 
 #[tokio::test]

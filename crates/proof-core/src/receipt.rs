@@ -1,9 +1,12 @@
+use ed25519_dalek::{Signature as DalekSignature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
-use crate::digest::DualDigest;
+use crate::digest::{decode_hex_32, decode_hex_64, DualDigest};
 use crate::error::ProofError;
 use crate::merkle::MerkleProof;
-use crate::traits::{AnchorReceipt, ProvenanceClaim, SignatureBundle, Signer, TimestampToken};
+use crate::traits::{
+    AnchorReceipt, ProvenanceClaim, SignatureAlgorithm, SignatureBundle, Signer, TimestampToken,
+};
 
 /// Canonical schema version for Long-Term Validation (LTV) receipts.
 pub const SCHEMA_VERSION_V1: &str = "mproof.v1";
@@ -187,4 +190,74 @@ fn canonical_signable_bytes(view: &SignableReceiptView<'_>) -> Result<Vec<u8>, P
     out.extend_from_slice(RECEIPT_SIGNING_DOMAIN);
     out.extend_from_slice(&json);
     Ok(out)
+}
+
+/// High-throughput offline batch verification of LTV `ProofReceipt` v1 records using
+/// Bos-Coster multi-scalar `ed25519_dalek::verify_batch`.
+///
+/// Validates schema version, dual digest format, and Merkle proofs for every receipt,
+/// then verifies all Ed25519 signatures simultaneously (~2× faster than sequential verification).
+///
+/// # Errors
+/// Returns [`ProofError`] if any receipt has an unsupported schema/algorithm, malformed digest,
+/// invalid Merkle proof, or invalid signature.
+pub fn verify_receipts_batch(receipts: &[ProofReceipt]) -> Result<(), ProofError> {
+    if receipts.is_empty() {
+        return Ok(());
+    }
+
+    let mut messages: Vec<Vec<u8>> = Vec::with_capacity(receipts.len());
+    let mut signatures: Vec<DalekSignature> = Vec::with_capacity(receipts.len());
+    let mut verifying_keys: Vec<VerifyingKey> = Vec::with_capacity(receipts.len());
+
+    for receipt in receipts {
+        if receipt.schema_version != SCHEMA_VERSION_V1 {
+            return Err(ProofError::UnsupportedSchemaVersion(
+                receipt.schema_version.clone(),
+            ));
+        }
+        receipt.digest.validate()?;
+        if let Some(ref proof) = receipt.merkle {
+            let leaf_bytes = receipt.digest.canonical_leaf_bytes()?;
+            proof.verify_leaf_bytes(&leaf_bytes)?;
+        }
+        if receipt.signature.alg != SignatureAlgorithm::Ed25519 {
+            return Err(ProofError::UnsupportedAlgorithm(
+                receipt.signature.alg.as_str().to_owned(),
+            ));
+        }
+
+        let pk_bytes = decode_hex_32(
+            &receipt.signature.public_key_hex,
+            "signature.public_key_hex",
+        )?;
+        let sig_bytes = decode_hex_64(&receipt.signature.signature_hex, "signature.signature_hex")?;
+        let vk = VerifyingKey::from_bytes(&pk_bytes).map_err(|e| {
+            ProofError::InvalidSignature(format!("invalid ed25519 public key: {e}"))
+        })?;
+        if vk.is_weak() {
+            return Err(ProofError::InvalidSignature(
+                "ed25519 public key is small-order / weak".to_owned(),
+            ));
+        }
+        let sig = DalekSignature::from_bytes(&sig_bytes);
+
+        let view = SignableReceiptView {
+            schema_version: &receipt.schema_version,
+            receipt_id: &receipt.receipt_id,
+            created_at_unix: receipt.created_at_unix,
+            digest: &receipt.digest,
+            merkle: receipt.merkle.as_ref(),
+            anchors: &receipt.anchors,
+            timestamps: &receipt.timestamps,
+            provenance: &receipt.provenance,
+        };
+        messages.push(canonical_signable_bytes(&view)?);
+        signatures.push(sig);
+        verifying_keys.push(vk);
+    }
+
+    let msg_slices: Vec<&[u8]> = messages.iter().map(Vec::as_slice).collect();
+    ed25519_dalek::verify_batch(&msg_slices, &signatures, &verifying_keys)
+        .map_err(|e| ProofError::InvalidSignature(format!("ed25519 batch verify failed: {e}")))
 }

@@ -1,54 +1,97 @@
 #![forbid(unsafe_code)]
 
-//! Deterministic release-mode benchmark suite for `proof-core`.
+//! Deterministic release-mode single-thread & multi-core benchmark suite for `proof-core`.
 //!
 //! Run with: `cargo run --release --example bench_suite -p proof-core`
 
 use std::hint::black_box;
+use std::sync::Arc;
+use std::thread;
 use std::time::Instant;
 
-use proof_core::{DualDigest, Ed25519Signer, MerkleTree, ProofReceipt, ReceiptDraft};
+use proof_core::{
+    verify_receipts_batch, DualDigest, Ed25519Signer, MerkleTree, ProofReceipt, ReceiptDraft,
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
 struct BenchReport {
-    dual_digest_1kb_ops_sec: u64,
-    dual_digest_1mb_mb_sec: u64,
+    logical_threads: usize,
+    dual_digest_1kb_1t_ops_sec: u64,
+    dual_digest_1kb_mt_ops_sec: u64,
+    dual_digest_1mb_1t_mb_sec: u64,
+    dual_digest_1mb_mt_mb_sec: u64,
     merkle_10k_build_ms: f64,
     merkle_10k_prove_verify_us: f64,
-    receipt_issue_ops_sec: u64,
-    receipt_verify_ops_sec: u64,
+    receipt_issue_1t_ops_sec: u64,
+    receipt_verify_1t_ops_sec: u64,
+    receipt_verify_batch_1t_ops_sec: u64,
+    receipt_verify_batch_mt_ops_sec: u64,
 }
 
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    clippy::cast_sign_loss,
+    clippy::similar_names,
+    clippy::too_many_lines
 )]
 fn main() {
-    // 1. DualDigest (SHA-256 + BLAKE3) throughput on 1 KiB payloads (50,000 ops)
-    let small_payload = vec![0x42u8; 1024];
+    let threads = thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get);
+
+    // 1. DualDigest (1 KiB) — Single-thread & Multi-core
+    let small_payload = Arc::new(vec![0x42u8; 1024]);
     let ops_small: u64 = 50_000;
     let t0 = Instant::now();
     for _ in 0..ops_small {
-        let d = DualDigest::from_bytes(black_box(&small_payload));
-        black_box(d);
+        black_box(DualDigest::from_bytes(black_box(small_payload.as_slice())));
     }
-    let small_elapsed_s = t0.elapsed().as_secs_f64();
-    let dual_digest_1kb_ops_sec = (ops_small as f64 / small_elapsed_s) as u64;
+    let dual_digest_1kb_1t_ops_sec = (ops_small as f64 / t0.elapsed().as_secs_f64()) as u64;
 
-    // 2. DualDigest throughput on 1 MiB payloads (128 MiB total)
-    let large_payload = vec![0x5Au8; 1024 * 1024];
+    let t0_mt = Instant::now();
+    let per_thread_small = 25_000u64;
+    let mut handles = Vec::with_capacity(threads);
+    for _ in 0..threads {
+        let p = Arc::clone(&small_payload);
+        handles.push(thread::spawn(move || {
+            for _ in 0..per_thread_small {
+                black_box(DualDigest::from_bytes(black_box(p.as_slice())));
+            }
+        }));
+    }
+    for h in handles {
+        h.join().expect("join");
+    }
+    let dual_digest_1kb_mt_ops_sec =
+        ((per_thread_small * threads as u64) as f64 / t0_mt.elapsed().as_secs_f64()) as u64;
+
+    // 2. DualDigest (1 MiB) — Single-thread & Multi-core
+    let large_payload = Arc::new(vec![0x5Au8; 1024 * 1024]);
     let chunks_large: u64 = 128;
     let t1 = Instant::now();
     for _ in 0..chunks_large {
-        let d = DualDigest::from_bytes(black_box(&large_payload));
-        black_box(d);
+        black_box(DualDigest::from_bytes(black_box(large_payload.as_slice())));
     }
-    let large_elapsed_s = t1.elapsed().as_secs_f64();
-    let dual_digest_1mb_mb_sec = (chunks_large as f64 / large_elapsed_s) as u64;
+    let dual_digest_1mb_1t_mb_sec = (chunks_large as f64 / t1.elapsed().as_secs_f64()) as u64;
 
-    // 3. RFC 6962 MerkleTree build for 10,000 leaves (averaged over 10 runs)
+    let t1_mt = Instant::now();
+    let per_thread_mb = 48u64;
+    let mut mb_handles = Vec::with_capacity(threads);
+    for _ in 0..threads {
+        let p = Arc::clone(&large_payload);
+        mb_handles.push(thread::spawn(move || {
+            for _ in 0..per_thread_mb {
+                black_box(DualDigest::from_bytes(black_box(p.as_slice())));
+            }
+        }));
+    }
+    for h in mb_handles {
+        h.join().expect("join");
+    }
+    let dual_digest_1mb_mt_mb_sec =
+        ((per_thread_mb * threads as u64) as f64 / t1_mt.elapsed().as_secs_f64()) as u64;
+
+    // 3. RFC 6962 MerkleTree 10,000 leaves build + prove/verify
     let leaves: Vec<[u8; 32]> = (0..10_000u32)
         .map(|i| {
             let mut b = [0u8; 32];
@@ -59,12 +102,10 @@ fn main() {
     let t2 = Instant::now();
     let mut last_tree = None;
     for _ in 0..10 {
-        let tree = MerkleTree::from_leaves(black_box(&leaves)).expect("tree builds");
-        last_tree = Some(tree);
+        last_tree = Some(MerkleTree::from_leaves(black_box(&leaves)).expect("tree builds"));
     }
     let merkle_10k_build_ms = (t2.elapsed().as_secs_f64() * 1000.0) / 10.0;
 
-    // 4. Merkle 10k prove + offline verify (1,000 proofs)
     let tree = last_tree.expect("tree present");
     let t3 = Instant::now();
     for i in 0..1_000usize {
@@ -74,14 +115,14 @@ fn main() {
     }
     let merkle_10k_prove_verify_us = (t3.elapsed().as_secs_f64() * 1_000_000.0) / 1_000.0;
 
-    // 5. LTV ProofReceipt v1 Ed25519 issuance & offline verification (2,000 ops each)
+    // 4. LTV ProofReceipt v1 Ed25519 issue + 1T verify + 1T batch verify + MT batch verify
     let mut seed = [0x33u8; 32];
     let signer = Ed25519Signer::from_seed_bytes("bench-key", &mut seed);
-    let digest = DualDigest::from_bytes(&small_payload);
+    let digest = DualDigest::from_bytes(small_payload.as_slice());
     let receipt_ops: u64 = 2_000;
 
     let t4 = Instant::now();
-    let mut sample_receipt = None;
+    let mut batch_64 = Vec::with_capacity(64);
     for i in 0..receipt_ops {
         let r = ProofReceipt::issue(
             ReceiptDraft {
@@ -96,26 +137,59 @@ fn main() {
             &signer,
         )
         .expect("issues");
-        sample_receipt = Some(r);
+        if batch_64.len() < 64 {
+            batch_64.push(r);
+        }
     }
-    let receipt_issue_ops_sec = (receipt_ops as f64 / t4.elapsed().as_secs_f64()) as u64;
+    let receipt_issue_1t_ops_sec = (receipt_ops as f64 / t4.elapsed().as_secs_f64()) as u64;
 
-    let receipt = sample_receipt.expect("sample receipt");
+    let sample = &batch_64[0];
     let t5 = Instant::now();
     for _ in 0..receipt_ops {
-        receipt
+        sample
             .verify_offline(Some(&digest))
             .expect("verifies offline");
     }
-    let receipt_verify_ops_sec = (receipt_ops as f64 / t5.elapsed().as_secs_f64()) as u64;
+    let receipt_verify_1t_ops_sec = (receipt_ops as f64 / t5.elapsed().as_secs_f64()) as u64;
+
+    let batch_arc = Arc::new(batch_64);
+    let batch_rounds = 40u64;
+    let t6 = Instant::now();
+    for _ in 0..batch_rounds {
+        verify_receipts_batch(black_box(batch_arc.as_slice())).expect("batch verifies");
+    }
+    let receipt_verify_batch_1t_ops_sec =
+        ((batch_rounds * 64) as f64 / t6.elapsed().as_secs_f64()) as u64;
+
+    let t6_mt = Instant::now();
+    let per_thread_batches = 25u64;
+    let mut v_handles = Vec::with_capacity(threads);
+    for _ in 0..threads {
+        let b = Arc::clone(&batch_arc);
+        v_handles.push(thread::spawn(move || {
+            for _ in 0..per_thread_batches {
+                verify_receipts_batch(black_box(b.as_slice())).expect("batch verifies");
+            }
+        }));
+    }
+    for h in v_handles {
+        h.join().expect("join");
+    }
+    let receipt_verify_batch_mt_ops_sec =
+        ((per_thread_batches * 64 * threads as u64) as f64 / t6_mt.elapsed().as_secs_f64()) as u64;
 
     let report = BenchReport {
-        dual_digest_1kb_ops_sec,
-        dual_digest_1mb_mb_sec,
+        logical_threads: threads,
+        dual_digest_1kb_1t_ops_sec,
+        dual_digest_1kb_mt_ops_sec,
+        dual_digest_1mb_1t_mb_sec,
+        dual_digest_1mb_mt_mb_sec,
         merkle_10k_build_ms: (merkle_10k_build_ms * 100.0).round() / 100.0,
         merkle_10k_prove_verify_us: (merkle_10k_prove_verify_us * 100.0).round() / 100.0,
-        receipt_issue_ops_sec,
-        receipt_verify_ops_sec,
+        receipt_issue_1t_ops_sec,
+        receipt_verify_1t_ops_sec,
+        receipt_verify_batch_1t_ops_sec,
+        receipt_verify_batch_mt_ops_sec,
     };
 
     println!(

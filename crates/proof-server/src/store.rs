@@ -97,6 +97,17 @@ pub trait ProofStore: Send + Sync {
     /// Returns [`ProofError::Provider`] on storage failure.
     fn insert_stamp(&self, tenant_id: &str, receipt: &ProofReceipt) -> Result<(), ProofError>;
 
+    /// Group-commits multiple `(tenant_id, ProofReceipt)` stamps inside a single
+    /// `BEGIN IMMEDIATE ... COMMIT` transaction, returning one independent `Result`
+    /// per item so a single duplicate never aborts concurrent valid tenants.
+    ///
+    /// # Errors
+    /// Returns [`ProofError::Provider`] if the transaction itself fails to begin or commit.
+    fn insert_stamps_batch(
+        &self,
+        items: &[(String, ProofReceipt)],
+    ) -> Result<Vec<Result<(), ProofError>>, ProofError>;
+
     /// Fetches a stamp strictly scoped to `tenant_id`.
     ///
     /// # Errors
@@ -350,6 +361,54 @@ impl ProofStore for SqliteStore {
         ])
         .map_err(|e| map_sql_err(&e))?;
         Ok(())
+    }
+
+    fn insert_stamps_batch(
+        &self,
+        items: &[(String, ProofReceipt)],
+    ) -> Result<Vec<Result<(), ProofError>>, ProofError> {
+        if items.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut conn = self.lock_conn()?;
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|e| map_sql_err(&e))?;
+
+        let mut outcomes = Vec::with_capacity(items.len());
+        {
+            let mut stmt = tx
+                .prepare_cached(
+                    "INSERT INTO stamps (receipt_id, tenant_id, sha256_hex, blake3_hex, receipt_json, batch_root, created_at_unix)
+                     VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6)",
+                )
+                .map_err(|e| map_sql_err(&e))?;
+
+            for (tenant_id, receipt) in items {
+                let outcome = match (
+                    receipt.to_canonical_json(),
+                    i64::try_from(receipt.created_at_unix),
+                ) {
+                    (Ok(json), Ok(created)) => stmt
+                        .execute(params![
+                            receipt.receipt_id,
+                            tenant_id,
+                            receipt.digest.sha256,
+                            receipt.digest.blake3,
+                            json,
+                            created,
+                        ])
+                        .map(|_| ())
+                        .map_err(|e| map_sql_err(&e)),
+                    (Err(e), _) => Err(e),
+                    (_, Err(_)) => Err(ProofError::Provider("timestamp overflow".to_owned())),
+                };
+                outcomes.push(outcome);
+            }
+        }
+
+        tx.commit().map_err(|e| map_sql_err(&e))?;
+        Ok(outcomes)
     }
 
     fn get_stamp(

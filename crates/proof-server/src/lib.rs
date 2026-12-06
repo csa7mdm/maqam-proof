@@ -10,6 +10,7 @@ pub mod metrics;
 pub mod routes;
 pub mod store;
 pub mod webhook;
+pub mod writer;
 
 use std::sync::Arc;
 
@@ -19,6 +20,7 @@ use proof_core::{AnchorProvider, Signer, TimestampAuthority};
 use crate::auth::RateLimiter;
 use crate::metrics::MetricsRegistry;
 use crate::store::ProofStore;
+use crate::writer::StampWriteCoalescer;
 
 /// Shared application state injected into Axum handlers.
 pub struct AppState {
@@ -38,6 +40,8 @@ pub struct AppState {
     pub admin_token_hash: Option<String>,
     /// Optional fixed clock override for deterministic testing.
     pub fixed_clock: Option<u64>,
+    /// Optional Group-Commit write coalescer for high-throughput cloud disk IOPS resilience.
+    pub writer: Option<StampWriteCoalescer>,
 }
 
 impl std::fmt::Debug for AppState {

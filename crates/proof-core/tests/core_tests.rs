@@ -1,6 +1,7 @@
 use proof_core::{
-    hash_leaf, hash_node, DigestHasher, DualDigest, Ed25519Signer, MerkleTree, ProofError,
-    ProofReceipt, ProofSide, ReceiptDraft, SignatureAlgorithm, Signer, SCHEMA_VERSION_V1,
+    hash_leaf, hash_node, verify_receipts_batch, DigestHasher, DualDigest, Ed25519Signer,
+    MerkleTree, ProofError, ProofReceipt, ProofSide, ReceiptDraft, SignatureAlgorithm, Signer,
+    SCHEMA_VERSION_V1,
 };
 
 fn deterministic_signer(seed_byte: u8) -> Ed25519Signer {
@@ -266,4 +267,53 @@ fn signer_debug_redacts_secret_material() {
     let debug_str = format!("{signer:?}");
     assert!(debug_str.contains("[REDACTED]"));
     assert!(!debug_str.contains("abababab"));
+}
+
+#[test]
+fn batch_receipt_verification_accepts_valid_and_rejects_tampered_or_pqc() {
+    assert!(verify_receipts_batch(&[]).is_ok());
+
+    let signer = deterministic_signer(0x55);
+    let mut receipts = Vec::with_capacity(16);
+    for i in 0..16u64 {
+        let digest = DualDigest::from_bytes(format!("batch-item-{i}").as_bytes());
+        let r = ProofReceipt::issue(
+            ReceiptDraft {
+                receipt_id: format!("rcpt_batch_{i}"),
+                created_at_unix: 1_765_080_000 + i,
+                digest,
+                merkle: None,
+                anchors: Vec::new(),
+                timestamps: Vec::new(),
+                provenance: Vec::new(),
+            },
+            &signer,
+        )
+        .expect("issues");
+        receipts.push(r);
+    }
+
+    verify_receipts_batch(&receipts).expect("valid batch of 16 receipts must pass");
+
+    let mut tampered = receipts.clone();
+    tampered[7].created_at_unix += 1;
+    assert!(matches!(
+        verify_receipts_batch(&tampered),
+        Err(ProofError::InvalidSignature(_))
+    ));
+
+    let mut pqc = receipts.clone();
+    pqc[3].signature.alg = SignatureAlgorithm::MlDsa65;
+    assert_eq!(
+        verify_receipts_batch(&pqc),
+        Err(ProofError::UnsupportedAlgorithm("ml-dsa-65".to_owned()))
+    );
+
+    // Small-order / weak Ed25519 identity point (01 00..00) MUST be rejected in batch mode
+    let mut weak_key = receipts;
+    weak_key[0].signature.public_key_hex = format!("01{}", "00".repeat(31));
+    assert!(matches!(
+        verify_receipts_batch(&weak_key),
+        Err(ProofError::InvalidSignature(_))
+    ));
 }

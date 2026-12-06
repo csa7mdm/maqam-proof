@@ -12,7 +12,8 @@ use proof_ots::{MockOtsProvider, OtsCalendarClient};
 use proof_server::auth::{hash_bearer_token, RateLimiter};
 use proof_server::batcher::flush_pending_batches;
 use proof_server::metrics::MetricsRegistry;
-use proof_server::store::SqliteStore;
+use proof_server::store::{ProofStore, SqliteStore};
+use proof_server::writer::StampWriteCoalescer;
 use proof_server::{build_router, AppState};
 use proof_tsa::HttpTsaClient;
 use zeroize::Zeroize;
@@ -30,7 +31,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|v| v.parse().ok())
         .unwrap_or(3600);
 
-    let store = Arc::new(SqliteStore::open(&db_path)?);
+    let store: Arc<dyn ProofStore> = Arc::new(SqliteStore::open(&db_path)?);
+    let writer = StampWriteCoalescer::spawn(Arc::clone(&store), 256, Duration::from_millis(2))?;
     let signer = Arc::new(load_server_signer()?);
     let anchor_provider: Arc<dyn AnchorProvider> = match std::env::var("MPROOF_OTS_MODE").as_deref()
     {
@@ -57,6 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         metrics: MetricsRegistry::new(),
         admin_token_hash,
         fixed_clock: None,
+        writer: Some(writer),
     });
 
     // Background hourly Merkle batcher

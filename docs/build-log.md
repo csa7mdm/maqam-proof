@@ -49,3 +49,10 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **Review Catches:** `staff-reviewer` caught cross-protocol CMS confusion (`eContentType`/`contentType`), P-256 curve/digest OID strictness, and CAdES `signingCertificateV2` test coverage before `APPROVED`.
 - **Verified:** `node ops/verify.mjs` 8/8 PASS (32 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings, `#![forbid(unsafe_code)]`).
 - **Next:** P1 (Group-Commit SQLite WAL Write Coalescer + Multi-Core / `verify_batch` Benchmarks) + Live GCP Cloud Benchmark.
+
+## M8 — 2026-12-06 — P1 Group-Commit WAL Coalescer + P2 Multi-Core `verify_batch` + Social Campaign Pack
+- **Multi-Core & Batch Verify (`proof-core`):** Added `verify_receipts_batch` (Bos-Coster `ed25519_dalek::verify_batch` + `vk.is_weak()` guard) and upgraded `bench_suite.rs`: **1,020,365 dual hashes/sec** (`1.235 GB/s` streaming) and **190,138 LTV receipt verifies/sec** across 12 logical threads (`36,209/s` single-thread, +1.87×).
+- **Group-Commit WAL Coalescer (`proof-server`):** Added zero-spin `StampWriteCoalescer` (`writer.rs`) + `ProofStore::insert_stamps_batch` (`BEGIN IMMEDIATE` single-tx coalescing with per-item duplicate isolation) to sustain high RPS even on `$0` `150 IOPS` cloud disks.
+- **Mizan Social Campaign Pack:** Created `docs/social/CAMPAIGN-PACK-PHASE1.md` (drafts only, 0 em-dashes, Collision Guard verified against `GLOBAL-PUBLISH-CALENDAR.json`, cross-linked HN/`r/rust`/Dev.to/LinkedIn AR+EN/X + 5 pre-launch blind spots).
+- **Verified:** `node ops/verify.mjs` 8/8 PASS (34 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings); `staff-reviewer` Dual-Plan & Diff Audit `APPROVED`.
+- **Next:** Fix the 5 pre-launch blind spots (align License, add `SECURITY.md` + GitHub Actions CI + `shark_tank.rs` example), run live GCP Cloud Benchmark, and publish campaign on Collision-Guard window (`2026-12-15`).
