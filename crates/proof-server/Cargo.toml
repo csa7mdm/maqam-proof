@@ -14,7 +14,7 @@ workspace = true
 axum.workspace = true
 hex.workspace = true
 hmac.workspace = true
-proof-core.workspace = true
+proof-core = { workspace = true, features = ["signing", "batch"] }
 proof-nda.workspace = true
 proof-ots.workspace = true
 proof-tsa.workspace = true

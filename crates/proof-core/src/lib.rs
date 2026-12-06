@@ -13,7 +13,9 @@ pub mod traits;
 pub use digest::{DigestHasher, DualDigest};
 pub use error::ProofError;
 pub use merkle::{hash_leaf, hash_node, MerkleProof, MerkleTree, ProofSide, ProofStep};
-pub use receipt::{verify_receipts_batch, ProofReceipt, ReceiptDraft, SCHEMA_VERSION_V1};
+#[cfg(feature = "batch")]
+pub use receipt::verify_receipts_batch;
+pub use receipt::{ProofReceipt, ReceiptDraft, SCHEMA_VERSION_V1};
 pub use traits::{
     AnchorProvider, AnchorReceipt, Ed25519Signer, ProvenanceClaim, ProvenanceHook,
     SignatureAlgorithm, SignatureBundle, Signer, TimestampAuthority, TimestampToken,

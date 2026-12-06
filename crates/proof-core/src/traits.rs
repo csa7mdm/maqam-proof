@@ -1,6 +1,7 @@
 use std::fmt;
 
 use ed25519_dalek::{Signer as DalekSigner, SigningKey, VerifyingKey};
+#[cfg(feature = "signing")]
 use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
@@ -115,6 +116,7 @@ impl fmt::Debug for Ed25519Signer {
 
 impl Ed25519Signer {
     /// Generates a fresh random Ed25519 keypair using OS CSPRNG.
+    #[cfg(feature = "signing")]
     #[must_use]
     pub fn generate(key_id: impl Into<String>) -> Self {
         let signing_key = SigningKey::generate(&mut OsRng);

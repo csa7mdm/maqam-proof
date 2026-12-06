@@ -43,7 +43,7 @@ Reproduce: `cargo build --release --bins && cargo build --profile wasm-release -
 |---|---:|---:|---:|---|
 | `mproof` CLI (`target/release/mproof.exe`) | `~5 MB` | **3,206.0 KB (3.13 MB)** | **1,481.1 KB** | Static Rust CLI + TLS + CMS/X.509 + OTS |
 | `proof-server` (`target/release/proof-server.exe`) | `~5 MB` | **5,526.5 KB (5.40 MB)** | **2,666.0 KB** | Axum + Tokio + Group-Commit `SQLite` WAL |
-| `proof_wasm.wasm` (`wasm-release` profile) | Lean browser bundle | **623.9 KB** (-17%) | **171.5 KB** (-15%) | Pre-`wasm-opt` (`opt-level = "z"`, `lto = true`) |
+| `proof_wasm.wasm` (`wasm-release` + Cargo feature split) | `< 120 KB` gzip | **250.7 KB** (-66.5%) | **93.6 KB** (-53.4% / **90.9 KB** stripped) | Zero `getrandom`/`js-sys`/`keccak`/`merlin` |
 | `proof-server` Live Idle RAM (`WorkingSet64`) | `< 16 MB` | **11.88 MB** | — | Fits GCP Always Free `e2-micro` (`1 GB` RAM) |
 
 ---

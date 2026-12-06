@@ -10,11 +10,16 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["signing", "batch"]
+signing = ["dep:rand_core", "ed25519-dalek/rand_core"]
+batch = ["ed25519-dalek/batch"]
+
 [dependencies]
 blake3.workspace = true
 ed25519-dalek.workspace = true
 hex.workspace = true
-rand_core.workspace = true
+rand_core = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

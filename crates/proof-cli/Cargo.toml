@@ -17,7 +17,7 @@ workspace = true
 [dependencies]
 clap.workspace = true
 hex.workspace = true
-proof-core.workspace = true
+proof-core = { workspace = true, features = ["signing"] }
 proof-nda.workspace = true
 proof-ots.workspace = true
 proof-tsa.workspace = true

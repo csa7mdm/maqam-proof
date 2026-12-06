@@ -1,12 +1,15 @@
+#[cfg(feature = "batch")]
 use ed25519_dalek::{Signature as DalekSignature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
-use crate::digest::{decode_hex_32, decode_hex_64, DualDigest};
+use crate::digest::DualDigest;
+#[cfg(feature = "batch")]
+use crate::digest::{decode_hex_32, decode_hex_64};
 use crate::error::ProofError;
 use crate::merkle::MerkleProof;
-use crate::traits::{
-    AnchorReceipt, ProvenanceClaim, SignatureAlgorithm, SignatureBundle, Signer, TimestampToken,
-};
+#[cfg(feature = "batch")]
+use crate::traits::SignatureAlgorithm;
+use crate::traits::{AnchorReceipt, ProvenanceClaim, SignatureBundle, Signer, TimestampToken};
 
 /// Canonical schema version for Long-Term Validation (LTV) receipts.
 pub const SCHEMA_VERSION_V1: &str = "mproof.v1";
@@ -201,6 +204,7 @@ fn canonical_signable_bytes(view: &SignableReceiptView<'_>) -> Result<Vec<u8>, P
 /// # Errors
 /// Returns [`ProofError`] if any receipt has an unsupported schema/algorithm, malformed digest,
 /// invalid Merkle proof, or invalid signature.
+#[cfg(feature = "batch")]
 pub fn verify_receipts_batch(receipts: &[ProofReceipt]) -> Result<(), ProofError> {
     if receipts.is_empty() {
         return Ok(());

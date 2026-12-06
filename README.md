@@ -42,7 +42,7 @@ Full hardware & methodology in **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)**. E
 | Offline LTV Verification (`verify_batch`, 12T) | **190,138 verifies/sec** | `cargo run --release --example bench_suite -p proof-core` |
 | Concurrent Disk `SQLite` WAL (`POST /v1/stamps`, 20 tenants, Group-Commit) | **23,697 RPS** (`0.08 s` for 2,000 stamps, `0` errors) | `cargo run --release --example shark_tank -p proof-server` |
 | Live Server Idle RAM (`proof-server`) | **11.88 MB** | Fits GCP Always Free `e2-micro` (`$0/mo`) |
-| Static Binaries (`mproof` / `proof-server`) | **3.13 MB** / **5.40 MB** | `cargo build --release --bins` |
+| Static Binaries (`mproof` / `proof-server` / `proof_wasm.wasm`) | **3.13 MB** / **5.40 MB** / **93.6 KB gzip** | `cargo build --release --bins` & `--profile wasm-release` |
 
 ---
 
