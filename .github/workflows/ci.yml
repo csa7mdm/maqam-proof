@@ -1,0 +1,46 @@
+name: CI & Reproducible Benchmarks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (8/8 Harness + Linux Benchmarks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain + wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Cache Cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Run Mizan deterministic verify harness (8/8)
+        run: node ops/verify.mjs
+
+      - name: Run reproducible release core benchmarks
+        run: cargo run --release --example bench_suite -p proof-core
+
+      - name: Run reproducible 2,000-req disk-SQLite Shark Tank benchmark
+        run: cargo run --release --example shark_tank -p proof-server

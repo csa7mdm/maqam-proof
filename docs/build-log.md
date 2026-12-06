@@ -56,3 +56,9 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **Mizan Social Campaign Pack:** Created `docs/social/CAMPAIGN-PACK-PHASE1.md` (drafts only, 0 em-dashes, Collision Guard verified against `GLOBAL-PUBLISH-CALENDAR.json`, cross-linked HN/`r/rust`/Dev.to/LinkedIn AR+EN/X + 5 pre-launch blind spots).
 - **Verified:** `node ops/verify.mjs` 8/8 PASS (34 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings); `staff-reviewer` Dual-Plan & Diff Audit `APPROVED`.
 - **Next:** Fix the 5 pre-launch blind spots (align License, add `SECURITY.md` + GitHub Actions CI + `shark_tank.rs` example), run live GCP Cloud Benchmark, and publish campaign on Collision-Guard window (`2026-12-15`).
+
+## M9 — 2026-12-06 — Pre-Launch Polish & 23,697 RPS Disk-SQLite Breakthrough
+- **Breakthrough Benchmark (`shark_tank`):** 2,000 concurrent authenticated `POST /v1/stamps` across 20 tenants on disk `SQLite` WAL with zero-spin `StampWriteCoalescer` reached **23,697 RPS** in **0.08 s** (`0` errors) — a **+11.88×** speedup over M5 baseline (`1,995 RPS`).
+- **Closed All 5 Pre-Launch Blind Spots:** Unified **Apache-2.0** OSI license across `LICENSE`, `Cargo.toml`, `sdk/ts/package.json` (with commercial Enterprise SLA path in `README.md`); upgraded `README.md` with Mermaid visual flow & real numbers; added `SECURITY.md`, `.github/workflows/ci.yml` (public reproducible Linux CI + benchmarks), and 1-line reproducible `crates/proof-server/examples/shark_tank.rs`.
+- **Verified:** `node ops/verify.mjs` **8/8 PASS** (`cargo-clippy` 0 warnings, 34 Rust tests + 4 SDK/BLAKE3 tests, `wasm32-check`, `verifier-html-check`).
+- **Next:** Push to public GitHub (`maqam-lab/maqam-proof`), run live GCP Always Free (`e2-micro`) cloud benchmark to fill `[FINAL_CLOUD_BENCH_SLOT]`, and launch campaign on Collision-Guard window (`2026-12-15`).

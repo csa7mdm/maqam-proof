@@ -1,41 +1,117 @@
-# Maqam Proof (وثيقة — Watheeqa)
+# Maqam Proof (وثيقة)
 
-**Zero-Knowledge, White-Label Proof-of-Creation & Legal Evidence Engine in Rust + WASM.**
+**Prove you created it first — without ever uploading your file.**
 
-Prove *when* an idea, codebase, screenplay, design, or enterprise document existed — and bind bilateral Click-Wrap NDAs — without ever uploading the raw file to any server.
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-0f766e.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-1.82%2B-orange.svg)](Cargo.toml)
+[![Unsafe Code](https://img.shields.io/badge/unsafe__code-forbid-brightgreen.svg)](Cargo.toml)
+[![WASM](https://img.shields.io/badge/WASM-wasm32--unknown--unknown-654ff0.svg)](crates/proof-wasm)
+[![Verify Harness](https://img.shields.io/badge/ops%2Fverify.mjs-8%2F8%20PASS-brightgreen.svg)](ops/verify.mjs)
 
-Built by **Maqam Lab (`maqam.dev`)** · First production consumer: **Warsha (`warsha.maqam.dev`)**.
+**Maqam Proof (وثيقة)** is a zero-knowledge, white-label **Proof-of-Creation, Cryptographic Timestamping & Click-Wrap NDA Engine** written in pure **Rust + WebAssembly**. It generates self-contained `.mproof.json` receipts and printable bilingual **AR/EN** legal evidence certificates that stay verifiable **offline forever** — even if our servers disappear.
+
+Built by **[Maqam Lab](https://maqam.dev)** · First consumer: **[Warsha (`warsha.maqam.dev`)](https://warsha.maqam.dev)** · Designed for `$0` hosting and enterprise/bank compliance (**Egypt Law 15/2004 ITIDA**, **EU eIDAS**, **Egypt Law 151/2020 Zero-PII**).
 
 ---
 
-## Why Maqam Proof?
-| Capability | Maqam Proof (`Rust + WASM`) | Traditional Timestamping / Blockchain SaaS |
-|---|---|---|
-| **Raw IP Privacy** | Client-side `SHA-256` + `BLAKE3` in WASM/CLI (server sees only hashes) | Often uploads raw files to third-party servers |
-| **Legal Admissibility** | `RFC 3161` TSA (ITIDA Egypt Law 15/2004 & EU eIDAS ready) + LTV offline receipts | Blockchain-only (weak in local courts) or legacy PDF-only |
-| **Anchoring Cost** | Hourly Merkle Root -> Bitcoin OpenTimestamps (`$0` gas) + pluggable EVM/Besu | Per-document gas fees |
-| **Performance & Footprint** | `~5 MB` static binary, `< 16 MB` RAM idle, `> 100k` hashes/sec | Heavy JVM/Node microservices |
-| **White-Label & On-Prem** | Multi-tenant API + 1-line TS SDK + Air-Gapped Docker for banks/enterprises | Closed SaaS lock-in |
+## How It Works (in 5 Seconds)
 
-## Architecture at a Glance
-- `crates/proof-core` — Pure Rust hashing, RFC 6962 Merkle trees, crypto-agile `Signer` (`Ed25519` -> PQC `ML-DSA` ready), LTV `ProofReceipt` v1.
-- `crates/proof-tsa` — RFC 3161 ASN.1/DER Timestamp Authority client & verifier (FreeTSA, eIDAS, ITIDA CAs).
-- `crates/proof-ots` — Zero-gas Bitcoin anchoring via OpenTimestamps Merkle roots.
-- `crates/proof-nda` — Canonical Click-Wrap Mutual NDA receipt generator.
-- `crates/proof-wasm` & `sdk/ts` — Client-side browser hashing & offline verification (`@maqam/proof`).
-- `crates/proof-server` — Ultra-lean Axum multi-tenant white-label API (`$0`-hostable on GCP Always Free).
+```mermaid
+flowchart LR
+    A["Your Device<br/>(Code, Script, Design, Film)"] -->|"1. Local Zero-Upload Hash<br/>SHA-256 + BLAKE3 (CLI / WASM)"| B["32-Byte Digest Only<br/>(Raw File NEVER Leaves)"]
+    B -->|"2. Cryptographic Evidence Triad"| C["Maqam Proof Engine<br/>• Ed25519 (ML-DSA-65 Ready)<br/>• RFC 6962 Merkle Tree<br/>• OpenTimestamps ($0 Bitcoin)<br/>• RFC 3161 CMS/X.509 TSA"]
+    C -->|"3. Self-Contained Bundle"| D[".mproof.json + AR/EN Certificate<br/>Verifiable Offline Forever"]
+```
 
-## Documentation
-- [Technical Specification & Slice Roadmap](docs/SPEC.md)
-- [Executive One-Pager (Enterprise & Partners)](docs/ONE-PAGER.md)
-- [Architecture Wiki](docs/wiki/INDEX.md)
-- [Build Log (Factual Milestones)](docs/build-log.md)
-- [Social & Build-in-Public Hub](docs/social/README.md)
+- **Zero-Knowledge Privacy:** Raw files, source code, screenplays, and personal emails **never** touch the server. Only cryptographic digests and salted hashes are stamped.
+- **3-Layer Cryptographic Triad:** Local Dual Digest (`SHA-256 + BLAKE3`) + Public Immutable Merkle Root (`OpenTimestamps` `$0`) + Legally Recognized `RFC 3161` Timestamping (`CMS SignedData + X.509` verification).
+- **Click-Wrap Mutual NDA:** Cryptographically binds `(creator_hash, viewer_hash, artifact_digest, nda_hash, timestamp)` before sharing confidential work.
+- **Offline Forever:** Drop any `.mproof.json` + original file into [`verifier/index.html`](verifier/index.html) to verify `SHA-256`, `BLAKE3`, RFC 6962 Merkle inclusion, and `Ed25519` locally in any browser — **zero servers, zero CDNs**.
 
-## Quick Verify
+---
+
+## Measured Performance (`--release`, Verified & Reproducible)
+
+Full hardware & methodology in **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)**. Every number below is reproducible with one command.
+
+| Metric | Measured Result | Reproduce |
+|---|---:|---|
+| Dual Digest (`SHA-256 + BLAKE3`, 1 KiB, 12T) | **1,020,365 ops/sec** | `cargo run --release --example bench_suite -p proof-core` |
+| Dual Digest Streaming (1 MiB, 12T) | **1,235 MB/sec (1.23 GB/s)** | `cargo run --release --example bench_suite -p proof-core` |
+| RFC 6962 Merkle Tree (10,000 leaves) | **8.63 ms** (`19.83 µs` prove+verify) | `cargo run --release --example bench_suite -p proof-core` |
+| Offline LTV Verification (`verify_batch`, 12T) | **190,138 verifies/sec** | `cargo run --release --example bench_suite -p proof-core` |
+| Concurrent Disk `SQLite` WAL (`POST /v1/stamps`, 20 tenants, Group-Commit) | **23,697 RPS** (`0.08 s` for 2,000 stamps, `0` errors) | `cargo run --release --example shark_tank -p proof-server` |
+| Live Server Idle RAM (`proof-server`) | **11.88 MB** | Fits GCP Always Free `e2-micro` (`$0/mo`) |
+| Static Binaries (`mproof` / `proof-server`) | **3.13 MB** / **5.40 MB** | `cargo build --release --bins` |
+
+---
+
+## Quickstart (30 Seconds)
+
+### 1. CLI (`mproof`) — Stamp, Verify & Print AR/EN Certificate
+```bash
+# Compute local zero-knowledge dual digest
+cargo run --release --bin mproof -- hash ./my-script.txt
+
+# Stamp with RFC 6962 Merkle proof + Mock TSA + Mock OTS
+cargo run --release --bin mproof -- stamp ./my-script.txt -o proof.mproof.json --tsa mock --ots mock
+
+# Verify completely offline against original file
+cargo run --release --bin mproof -- verify proof.mproof.json --file ./my-script.txt
+
+# Generate standalone printable bilingual Arabic/English legal certificate
+cargo run --release --bin mproof -- cert-html proof.mproof.json -o cert.html --lang bilingual
+```
+
+### 2. TypeScript SDK (`@maqam/proof`) — 3-Line Browser Integration
+```ts
+import { createMaqamProof } from '@maqam/proof';
+
+const proof = createMaqamProof({ baseUrl: 'https://proof.maqam.dev', apiKey, wasm });
+const { receipt } = await proof.stampFile(file);          // Hashes locally; raw file NEVER uploaded
+const verdict = await proof.verifyReceipt(receipt, file); // Verifies offline in WASM
+```
+
+### 3. Verify Everything Locally (8/8 Deterministic Checks)
 ```bash
 node ops/verify.mjs
 ```
 
-## License
-Dual-licensed: **PolyForm Noncommercial 1.0.0** for open evaluation, research, and personal use (see [LICENSE](LICENSE)). Commercial & Enterprise White-Label licensing (including ITIDA/eIDAS HSM adapters and air-gapped deployment) is available via Maqam Lab (`maqam.dev`).
+---
+
+## Workspace Architecture
+
+```text
+maqam-proof/
+├── crates/
+│   ├── proof-core/    # DualDigest (SHA-256+BLAKE3), RFC 6962 MerkleTree, Ed25519 + ML-DSA-65 slot, verify_batch, LTV Receipt v1
+│   ├── proof-nda/     # Click-Wrap Mutual NDA canonicalization & zero-PII salted bilateral receipts
+│   ├── proof-tsa/     # Pure-Rust RFC 3161 DER + full CMS SignedData / X.509 (CAdES) RSA & ECDSA P-256 verification
+│   ├── proof-ots/     # OpenTimestamps ($0 Bitcoin) calendar client & offline .ots commitment verifier
+│   ├── proof-cli/     # `mproof` CLI + bilingual AR/EN RTL/LTR printable HTML evidence certificates
+│   ├── proof-server/  # Multi-tenant Axum API, Group-Commit SQLite WAL, tamper-evident batch chain, HMAC webhooks, /metrics
+│   └── proof-wasm/    # Thin wasm-bindgen streaming hasher & offline verifier (wasm32-unknown-unknown)
+├── sdk/ts/            # Zero-dependency `@maqam/proof` TypeScript/ESM SDK
+├── verifier/          # Standalone offline AR/EN browser verifier (Dual SHA-256 + BLAKE3, zero CDN, zero innerHTML)
+├── Dockerfile         # Multi-stage distroless container (< 15 MB)
+└── docs/              # SPEC.md, BENCHMARKS.md, ONE-PAGER.md, build-log.md, wiki/
+```
+
+---
+
+## Open-Source Core & Enterprise Licensing
+
+| Tier | License | Included |
+|---|---|---|
+| **Community & Open-Core** | **Apache-2.0** (OSI-approved, includes patent grant) | Entire Phase 1 engine (`proof-core`, `proof-nda`, `proof-tsa`, `proof-ots`, `proof-cli`, `proof-server`, `proof-wasm`, `@maqam/proof`, `verifier/index.html`, `Dockerfile`) |
+| **Enterprise & Regulated** | Commercial SLA by [Maqam Lab](https://maqam.dev) | Accredited ITIDA / eIDAS PKCS#11 HSM connectors, EVM/Besu on-chain anchoring, FIPS 204 ML-DSA-65 hybrid migration, air-gapped bank deployment & audit support |
+
+---
+
+## Documentation & Security
+
+- **[Technical Specification (`docs/SPEC.md`)](docs/SPEC.md)**
+- **[Full Benchmarks & Testing Squad Report (`docs/BENCHMARKS.md`)](docs/BENCHMARKS.md)**
+- **[Executive One-Pager (`docs/ONE-PAGER.md`)](docs/ONE-PAGER.md)**
+- **[Security Policy & Cryptographic Threat Model (`SECURITY.md`)](SECURITY.md)**
+- **[Milestone Build Log (`docs/build-log.md`)](docs/build-log.md)**

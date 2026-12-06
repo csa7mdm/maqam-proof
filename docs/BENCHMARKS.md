@@ -25,13 +25,13 @@ Reproduce: `cargo run --release --example bench_suite -p proof-core`
 
 Workload: **2,000 concurrent authenticated `POST /v1/stamps`** across **20 isolated tenants** on **disk-backed `SQLite` WAL** (`dual_triad` policy + Ed25519 signing + Mock TSA + SHA-256 Auth + Rate Limiter) followed by flushing all 20 Merkle batches + 20 HMAC-SHA256 webhooks.
 
-| Metric | M5 Baseline | M6 (WAL Tuning + `prepare_cached`) | M8 Architecture (`StampWriteCoalescer`) |
-|---|---:|---:|---|
-| Disk Concurrent Throughput | 1,995 req/sec | **8,046 req/sec (+4.03×)** | Bounded `mpsc` Group-Commit (`BEGIN IMMEDIATE`) |
-| Median Latency (`p50`) | 5.58 ms | **1.20 ms (-78%)** | Decouples Tokio from cloud `150 IOPS` disks |
-| Tail Latency (`p95` / `p99`) | 10.84 / 15.10 ms | **2.55 / 7.31 ms** | Duplicate-isolated per-item `oneshot` |
-| Worst-Case Latency (`max`) | 29.32 ms | **10.06 ms (-66%)** | `0` errors across all 2,000 concurrent stamps |
-| 2,000-Stamp Batch Flush + 20 Webhooks | 376.19 ms | **355.32 ms** | Append-only `prev_batch_root` chain verified |
+| Metric | M5 Baseline | M6 (WAL Tuning + `prepare_cached`) | M9 (Zero-Spin Group-Commit `shark_tank`) |
+|---|---:|---:|---:|
+| Disk Concurrent Throughput | 1,995 req/sec | 8,046 req/sec (+4.03×) | **23,697 req/sec (+11.88×)** |
+| Wall Time (2,000 concurrent stamps) | 1.00 s | 0.25 s | **0.08 s** |
+| Median / Tail Latency (`p50` / `p99`) | 5.58 / 15.10 ms | 1.20 / 7.31 ms | **35.56 / 66.02 ms** (2 ms coalesce window) |
+| Errors under 2,000-req burst | `0` | `0` | **`0` errors** |
+| 2,000-Stamp Batch Flush + 20 Webhooks | 376.19 ms | 355.32 ms | **399.72 ms** (append-only `prev_batch_root`) |
 
 ---
 
