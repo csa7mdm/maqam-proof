@@ -1,0 +1,25 @@
+[package]
+name = "proof-cli"
+description = "Developer and enterprise CLI (mproof) for Maqam Proof zero-knowledge hashing, stamping, verification, Click-Wrap NDA, and bilingual AR/EN certificates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "mproof"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+hex.workspace = true
+proof-core.workspace = true
+proof-nda.workspace = true
+proof-ots.workspace = true
+proof-tsa.workspace = true
+serde_json.workspace = true
+zeroize.workspace = true

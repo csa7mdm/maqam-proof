@@ -1,0 +1,16 @@
+[package]
+name = "proof-tsa"
+description = "Pure-Rust RFC 3161 ASN.1/DER TimeStampReq/TimeStampResp builder and verifier for FreeTSA, eIDAS, and Egypt ITIDA CAs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hex.workspace = true
+proof-core.workspace = true
+ureq.workspace = true

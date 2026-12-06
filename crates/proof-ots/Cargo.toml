@@ -1,0 +1,17 @@
+[package]
+name = "proof-ots"
+description = "OpenTimestamps ($0 Bitcoin anchoring) calendar client and offline .ots commitment verifier for Maqam Proof"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hex.workspace = true
+proof-core.workspace = true
+sha2.workspace = true
+ureq.workspace = true
