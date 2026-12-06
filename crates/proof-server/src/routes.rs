@@ -93,6 +93,8 @@ pub struct BatchResponseDto {
     pub anchor: Option<AnchorReceipt>,
     /// Batch creation timestamp in Unix seconds.
     pub created_at_unix: u64,
+    /// Previous batch's Merkle root for tamper-evident append-only chain (`None` for genesis).
+    pub prev_batch_root: Option<String>,
 }
 
 /// Allowlisted DTO returned by public `GET /health`.
@@ -296,6 +298,7 @@ async fn get_batch(
         leaf_count: batch.leaf_count,
         anchor: batch.anchor,
         created_at_unix: batch.created_at_unix,
+        prev_batch_root: batch.prev_batch_root,
     }))
 }
 

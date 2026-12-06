@@ -1,6 +1,6 @@
 # Maqam Proof (وثيقة) — Benchmarks & Mizan Testing Squad Report
 
-> **Measured on:** Windows 11 (`x86_64-pc-windows-msvc`), `rustc 1.100.1`, `--release` (`lto = "thin"`, `strip = true`), single-threaded crypto benchmarks & multi-tenant Tokio runtime load test.
+> **Measured on:** Windows 11 (`x86_64-pc-windows-msvc`), `rustc 1.100.1`, `--release` (`lto = "thin"`, `strip = true`) and `--profile wasm-release` (`opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`).
 > **Telemetry Ledger:** Appended automatically on every run to `docs/verify-metrics.jsonl`.
 
 ---
@@ -20,26 +20,41 @@ Reproduce: `cargo run --release --example bench_suite -p proof-core`
 
 ---
 
-## 2. Footprint & `$0 OPEX` Hosting Readiness
+## 2. Shark Tank Disk-SQLite Stress Test (Before vs After Breakthrough Hardening)
 
-Reproduce: `cargo build --release --bins && cargo build --release -p proof-wasm --target wasm32-unknown-unknown`
+Workload: **2,000 concurrent authenticated `POST /v1/stamps`** across **20 isolated tenants** on **disk-backed `SQLite` WAL** (`dual_triad` policy + Ed25519 signing + Mock TSA + SHA-256 Auth + Rate Limiter) followed by flushing all 20 Merkle batches + 20 HMAC-SHA256 webhooks.
+
+| Metric | Before (M5 Baseline) | After (M6 WAL Tuning + `prepare_cached`) | Improvement |
+|---|---:|---:|---|
+| Disk Concurrent Throughput | 1,995 req/sec | **8,046 req/sec** | **+4.03× faster** |
+| Median Latency (`p50`) | 5.58 ms | **1.20 ms** | **-78% latency** |
+| Tail Latency (`p95`) | 10.84 ms | **2.55 ms** | **-76% latency** |
+| Tail Latency (`p99`) | 15.10 ms | **7.31 ms** | **-52% latency** |
+| Worst-Case Latency (`max`) | 29.32 ms | **10.06 ms** | **-66% latency** |
+| 2,000-Stamp Batch Flush + 20 Webhooks | 376.19 ms | **355.32 ms** | `0` errors |
+
+---
+
+## 3. Footprint & `$0 OPEX` Hosting Readiness
+
+Reproduce: `cargo build --release --bins && cargo build --profile wasm-release -p proof-wasm --target wasm32-unknown-unknown`
 
 | Artifact | Target | Raw Size | Gzipped Size | Notes |
 |---|---:|---:|---:|---|
 | `mproof` CLI (`target/release/mproof.exe`) | `~5 MB` | **3,206.0 KB (3.13 MB)** | **1,481.1 KB** | Static Rust CLI + TLS + DER + OTS |
 | `proof-server` (`target/release/proof-server.exe`) | `~5 MB` | **5,526.5 KB (5.40 MB)** | **2,666.0 KB** | Axum + Tokio + bundled `SQLite` WAL |
-| `proof_wasm.wasm` (`wasm32-unknown-unknown`) | Lean browser bundle | **748.8 KB** | **200.9 KB** | Unoptimized raw `.wasm` (pre-`wasm-opt`) |
+| `proof_wasm.wasm` (`wasm-release` profile) | Lean browser bundle | **623.9 KB** (-17%) | **171.5 KB** (-15%) | Pre-`wasm-opt` (`opt-level = "z"`, `lto = true`) |
 | `proof-server` Live Idle RAM (`WorkingSet64`) | `< 16 MB` | **11.88 MB** | — | Fits GCP Always Free `e2-micro` (`1 GB` RAM) |
 
 ---
 
-## 3. Mizan Testing Squad Scorecard (`node ops/verify.mjs` — 8/8 PASS)
+## 4. Mizan Testing Squad Scorecard (`node ops/verify.mjs` — 8/8 PASS)
 
 | Dimension | Coverage | Status |
 |---|---|---|
 | **1. Core Crypto & RFC 6962** | `1..=10,000` leaves, `0x00`/`0x01` second-preimage resistance, tamper & PQC stub rejection | PASS |
 | **2. Click-Wrap NDA, RFC 3161 DER & OTS** | Canonical NDA hashing, zero-PII party hashes, DER `PKIStatus` rejection, `.ots` op-chain verification | PASS |
-| **3. Concurrent Multi-Tenant Load Test** | **500 concurrent** `POST /v1/stamps` across 5 isolated tenants -> 5 Merkle batches (100 leaves each) + 5 HMAC webhooks + stateless verify (**0 5xx/4xx**) | PASS |
-| **4. Adversarial Security Audit** | Cross-tenant `404` isolation, same-digest/same-ID composite PK isolation, `AdminAuth` `/metrics` `401` gate, durable SQLite webhook replay dedupe across restarts, SQLi path parameterization, malformed JSON/DER zero-panic | PASS |
+| **3. Concurrent Multi-Tenant Load Test** | 500-req unit load + 2,000-req disk-SQLite Shark Tank stress (**8,046 RPS**, **0 errors**) | PASS |
+| **4. Tamper-Evident Batch Chain & Security Audit** | `prev_batch_root` append-only chain (`0002_batch_chain.sql` + rollback), cross-tenant `404` isolation, composite PKs, `AdminAuth` `/metrics` `401`, durable SQLite webhook replay dedupe, SQLi & malformed DER/JSON zero-panic | PASS |
 | **5. CLI E2E & XSS Escaping** | `mproof` `hash`/`stamp`/`verify`/`nda-sign`/`cert-html` AR/EN RTL/LTR + `<script>` XSS escape verification | PASS |
-| **6. Browser WASM, TS SDK & Offline Verifier** | `wasm32-unknown-unknown` build, `@maqam/proof` zero-upload/zero-PII tests, `verifier/index.html` zero-CDN/zero-`innerHTML` hygiene | PASS |
+| **6. Browser WASM, TS SDK & Dual-Hash Offline Verifier** | `wasm32-unknown-unknown` build, `@maqam/proof` zero-upload/zero-PII tests, `verifier/index.html` Dual `SHA-256 + BLAKE3` (bit-for-bit verified against Rust `blake3`) + zero-CDN/zero-`innerHTML` | PASS |

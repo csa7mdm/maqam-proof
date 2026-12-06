@@ -18,6 +18,7 @@ struct BatchWebhookPayload<'a> {
     event: &'static str,
     tenant_id: &'a str,
     merkle_root: &'a str,
+    prev_batch_root: Option<&'a str>,
     leaf_count: usize,
     anchored_at_unix: u64,
 }
@@ -77,12 +78,14 @@ pub fn flush_pending_batches(
             updated_receipts.push(updated);
         }
 
+        let prev_batch_root = store.get_latest_batch_root(&tenant.tenant_id)?;
         let batch = StoredBatch {
             merkle_root: root_hex.clone(),
             tenant_id: tenant.tenant_id.clone(),
             leaf_count: updated_receipts.len(),
             anchor: Some(anchor),
             created_at_unix: now_unix,
+            prev_batch_root: prev_batch_root.clone(),
         };
         store.commit_batch(&batch, &updated_receipts)?;
 
@@ -91,6 +94,7 @@ pub fn flush_pending_batches(
                 event: "batch.anchored",
                 tenant_id: &tenant.tenant_id,
                 merkle_root: &root_hex,
+                prev_batch_root: prev_batch_root.as_deref(),
                 leaf_count: batch.leaf_count,
                 anchored_at_unix: now_unix,
             };

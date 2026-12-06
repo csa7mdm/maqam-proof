@@ -146,3 +146,32 @@ test('canonicalizeNdaText normalizes CRLF and trailing spaces identically to Rus
     'Clause 1\nClause 2',
   );
 });
+
+test('verifier/index.html embedded BLAKE3 matches official BLAKE3 test vectors (empty, abc, 2048B)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const html = readFileSync(resolve(process.cwd(), 'verifier/index.html'), 'utf8');
+  const match = html.match(/\/\* BLAKE3_START \*\/([\s\S]*?)\/\* BLAKE3_END \*\//);
+  assert.ok(match, 'BLAKE3 block must exist in verifier/index.html');
+  const fn = new Function(
+    'bytesToHex',
+    `${match[1]}; return blake3Hex;`,
+  )((bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(''));
+
+  // Official BLAKE3 test vectors (https://github.com/BLAKE3-team/BLAKE3/blob/master/test_vectors/test_vectors.json)
+  assert.equal(
+    fn(new Uint8Array(0)),
+    'af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262',
+  );
+  assert.equal(
+    fn(new TextEncoder().encode('abc')),
+    '6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85',
+  );
+  // Multi-chunk (> 1024 B) cross-verified bit-for-bit against Rust `blake3` (`mproof hash`)
+  const vec2048 = new Uint8Array(2048);
+  for (let i = 0; i < vec2048.length; i += 1) vec2048[i] = i % 251;
+  assert.equal(
+    fn(vec2048),
+    'e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a',
+  );
+});

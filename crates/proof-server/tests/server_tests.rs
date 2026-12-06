@@ -13,7 +13,7 @@ use proof_server::metrics::{MetricsRegistry, MetricsSnapshot};
 use proof_server::routes::{
     BatchResponseDto, HealthDto, NdaResponseDto, StampResponseDto, VerifyResponseDto,
 };
-use proof_server::store::{ProofStore, SqliteStore, TenantRecord};
+use proof_server::store::{ProofStore, SqliteStore, StoredBatch, TenantRecord};
 use proof_server::webhook::{verify_webhook_delivery, DEFAULT_TIMESTAMP_TOLERANCE_SECS};
 use proof_server::{build_router, AppState};
 use proof_tsa::MockTsa;
@@ -326,8 +326,82 @@ async fn webhook_hmac_timestamp_and_restart_replay_dedupe() {
 fn migration_0001_up_and_down_reversibility() {
     let store = SqliteStore::open_in_memory().expect("applies 0001_init.sql");
     assert_eq!(store.table_count().expect("counts tables"), 5);
+    store
+        .rollback_0002()
+        .expect("applies 0002_batch_chain_down.sql");
     store.rollback_0001().expect("applies 0001_init_down.sql");
     assert_eq!(store.table_count().expect("counts tables"), 0);
+}
+
+#[tokio::test]
+async fn tamper_evident_batch_chain_links_sequential_roots() {
+    let store = Arc::new(SqliteStore::open_in_memory().expect("sqlite"));
+    seed_tenant(&store, "chain-co", "key-chain", "ots_only", 60);
+    let state = test_state(Arc::clone(&store), None);
+    let app = build_router(Arc::clone(&state));
+
+    // Batch 1 (genesis)
+    let (st, _) = send_json(
+        &app,
+        "/v1/stamps",
+        Some("key-chain"),
+        &json!({ "digest": DualDigest::from_bytes(b"hour-1"), "receipt_id": "rcpt_h1" }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let f1 = flush_pending_batches(
+        state.store.as_ref(),
+        state.signer.as_ref(),
+        state.anchor_provider.as_ref(),
+        1_765_040_000,
+    )
+    .expect("flush 1");
+    assert_eq!(f1.batches[0].prev_batch_root, None);
+
+    // Batch 2 links to Batch 1's merkle_root
+    let (st, _) = send_json(
+        &app,
+        "/v1/stamps",
+        Some("key-chain"),
+        &json!({ "digest": DualDigest::from_bytes(b"hour-2"), "receipt_id": "rcpt_h2" }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let f2 = flush_pending_batches(
+        state.store.as_ref(),
+        state.signer.as_ref(),
+        state.anchor_provider.as_ref(),
+        1_765_043_600,
+    )
+    .expect("flush 2");
+    assert_eq!(
+        f2.batches[0].prev_batch_root.as_deref(),
+        Some(f1.batches[0].merkle_root.as_str())
+    );
+
+    let verified_len = store
+        .verify_tenant_batch_chain("chain-co")
+        .expect("batch chain intact");
+    assert_eq!(verified_len, 2);
+
+    // Negative tamper test: forged batch with mismatched prev_batch_root MUST fail chain verification
+    store
+        .commit_batch(
+            &StoredBatch {
+                merkle_root: "aa".repeat(32),
+                tenant_id: "chain-co".to_owned(),
+                leaf_count: 1,
+                anchor: None,
+                created_at_unix: 1_765_047_200,
+                prev_batch_root: Some("00".repeat(32)),
+            },
+            &[],
+        )
+        .expect("commits forged batch row for tamper test");
+    assert!(matches!(
+        store.verify_tenant_batch_chain("chain-co"),
+        Err(ProofError::InvalidMerkleProof(_))
+    ));
 }
 
 #[tokio::test]

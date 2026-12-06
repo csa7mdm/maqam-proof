@@ -11,6 +11,12 @@ pub const MIGRATION_0001_UP: &str = include_str!("../migrations/0001_init.sql");
 /// Matching rollback migration dropping all tables created by [`MIGRATION_0001_UP`].
 pub const MIGRATION_0001_DOWN: &str = include_str!("../migrations/0001_init_down.sql");
 
+/// Additive SQL migration adding `prev_batch_root` tamper-evident batch chain column.
+pub const MIGRATION_0002_UP: &str = include_str!("../migrations/0002_batch_chain.sql");
+
+/// Matching rollback migration dropping `prev_batch_root`.
+pub const MIGRATION_0002_DOWN: &str = include_str!("../migrations/0002_batch_chain_down.sql");
+
 /// Stored white-label tenant record (internal; NEVER serialized directly in HTTP DTOs).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TenantRecord {
@@ -58,6 +64,8 @@ pub struct StoredBatch {
     pub anchor: Option<AnchorReceipt>,
     /// Batch creation timestamp in Unix seconds.
     pub created_at_unix: u64,
+    /// Previous batch's `merkle_root` for this tenant (`None` for genesis batch).
+    pub prev_batch_root: Option<String>,
 }
 
 /// Pluggable multi-tenant storage trait (`SqliteStore` in Phase 1; Postgres/RLS in Phase 2).
@@ -126,6 +134,19 @@ pub trait ProofStore: Send + Sync {
         merkle_root: &str,
     ) -> Result<Option<StoredBatch>, ProofError>;
 
+    /// Returns the most recent batch's `merkle_root` for `tenant_id`, or `None` if no batches exist.
+    ///
+    /// # Errors
+    /// Returns [`ProofError::Provider`] on storage failure.
+    fn get_latest_batch_root(&self, tenant_id: &str) -> Result<Option<String>, ProofError>;
+
+    /// Verifies the unbroken append-only `prev_batch_root` chain for `tenant_id`,
+    /// returning the total verified batch count.
+    ///
+    /// # Errors
+    /// Returns [`ProofError::InvalidMerkleProof`] if any link in the batch chain is broken.
+    fn verify_tenant_batch_chain(&self, tenant_id: &str) -> Result<usize, ProofError>;
+
     /// Persists a signed Click-Wrap NDA receipt for `tenant_id`.
     ///
     /// # Errors
@@ -179,14 +200,43 @@ impl SqliteStore {
 
     fn init_conn(conn: Connection) -> Result<Self, ProofError> {
         conn.execute_batch(
-            "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
+            "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = NORMAL;
+             PRAGMA foreign_keys = ON;
+             PRAGMA busy_timeout = 5000;
+             PRAGMA temp_store = MEMORY;
+             PRAGMA cache_size = -16000;
+             PRAGMA mmap_size = 67108864;",
         )
         .map_err(|e| map_sql_err(&e))?;
         conn.execute_batch(MIGRATION_0001_UP)
             .map_err(|e| map_sql_err(&e))?;
+
+        let has_prev_col: bool = conn
+            .prepare("PRAGMA table_info(batches)")
+            .map_err(|e| map_sql_err(&e))?
+            .query_map([], |r| r.get::<_, String>(1))
+            .map_err(|e| map_sql_err(&e))?
+            .filter_map(Result::ok)
+            .any(|name| name == "prev_batch_root");
+        if !has_prev_col {
+            conn.execute_batch(MIGRATION_0002_UP)
+                .map_err(|e| map_sql_err(&e))?;
+        }
+
         Ok(Self {
             conn: Mutex::new(conn),
         })
+    }
+
+    /// Applies [`MIGRATION_0002_DOWN`] (used in migration reversibility tests).
+    ///
+    /// # Errors
+    /// Returns [`ProofError::Provider`] if rollback SQL fails.
+    pub fn rollback_0002(&self) -> Result<(), ProofError> {
+        let conn = self.lock_conn()?;
+        conn.execute_batch(MIGRATION_0002_DOWN)
+            .map_err(|e| map_sql_err(&e))
     }
 
     /// Applies [`MIGRATION_0001_DOWN`] (used in migration reversibility tests).
@@ -251,7 +301,7 @@ impl ProofStore for SqliteStore {
     ) -> Result<Option<TenantRecord>, ProofError> {
         let conn = self.lock_conn()?;
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT tenant_id, brand_name, api_key_hash, anchor_policy, webhook_url, webhook_secret, rate_limit_per_min, created_at_unix
                  FROM tenants WHERE api_key_hash = ?1",
             )
@@ -284,18 +334,20 @@ impl ProofStore for SqliteStore {
         let json = receipt.to_canonical_json()?;
         let created = i64::try_from(receipt.created_at_unix)
             .map_err(|_| ProofError::Provider("timestamp overflow".to_owned()))?;
-        conn.execute(
-            "INSERT INTO stamps (receipt_id, tenant_id, sha256_hex, blake3_hex, receipt_json, batch_root, created_at_unix)
-             VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6)",
-            params![
-                receipt.receipt_id,
-                tenant_id,
-                receipt.digest.sha256,
-                receipt.digest.blake3,
-                json,
-                created,
-            ],
-        )
+        let mut stmt = conn
+            .prepare_cached(
+                "INSERT INTO stamps (receipt_id, tenant_id, sha256_hex, blake3_hex, receipt_json, batch_root, created_at_unix)
+                 VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6)",
+            )
+            .map_err(|e| map_sql_err(&e))?;
+        stmt.execute(params![
+            receipt.receipt_id,
+            tenant_id,
+            receipt.digest.sha256,
+            receipt.digest.blake3,
+            json,
+            created,
+        ])
         .map_err(|e| map_sql_err(&e))?;
         Ok(())
     }
@@ -307,7 +359,7 @@ impl ProofStore for SqliteStore {
     ) -> Result<Option<StoredStamp>, ProofError> {
         let conn = self.lock_conn()?;
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT receipt_id, tenant_id, receipt_json, batch_root
                  FROM stamps WHERE tenant_id = ?1 AND receipt_id = ?2",
             )
@@ -383,14 +435,15 @@ impl ProofStore for SqliteStore {
             .map_err(|_| ProofError::Provider("timestamp overflow".to_owned()))?;
 
         tx.execute(
-            "INSERT INTO batches (merkle_root, tenant_id, leaf_count, anchor_json, created_at_unix)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO batches (merkle_root, tenant_id, leaf_count, anchor_json, created_at_unix, prev_batch_root)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 batch.merkle_root,
                 batch.tenant_id,
                 leaf_count,
                 anchor_json,
                 created,
+                batch.prev_batch_root,
             ],
         )
         .map_err(|e| map_sql_err(&e))?;
@@ -416,36 +469,90 @@ impl ProofStore for SqliteStore {
     ) -> Result<Option<StoredBatch>, ProofError> {
         let conn = self.lock_conn()?;
         let mut stmt = conn
-            .prepare(
-                "SELECT merkle_root, tenant_id, leaf_count, anchor_json, created_at_unix
+            .prepare_cached(
+                "SELECT merkle_root, tenant_id, leaf_count, anchor_json, created_at_unix, prev_batch_root
                  FROM batches WHERE tenant_id = ?1 AND merkle_root = ?2",
             )
             .map_err(|e| map_sql_err(&e))?;
-        let raw: Option<(String, String, i64, Option<String>, i64)> = stmt
+        let raw: Option<RawBatchRow> = stmt
             .query_row(params![tenant_id, merkle_root], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                Ok(RawBatchRow {
+                    root: r.get(0)?,
+                    tid: r.get(1)?,
+                    count: r.get(2)?,
+                    anchor_json: r.get(3)?,
+                    created: r.get(4)?,
+                    prev_batch_root: r.get(5)?,
+                })
             })
             .optional()
             .map_err(|e| map_sql_err(&e))?;
 
         match raw {
             None => Ok(None),
-            Some((root, tid, count, anchor_json, created)) => {
-                let anchor = anchor_json
+            Some(row) => {
+                let anchor = row
+                    .anchor_json
                     .map(|j| {
                         serde_json::from_str::<AnchorReceipt>(&j)
                             .map_err(|e| ProofError::Serialization(e.to_string()))
                     })
                     .transpose()?;
                 Ok(Some(StoredBatch {
-                    merkle_root: root,
-                    tenant_id: tid,
-                    leaf_count: usize::try_from(count).unwrap_or(0),
+                    merkle_root: row.root,
+                    tenant_id: row.tid,
+                    leaf_count: usize::try_from(row.count).unwrap_or(0),
                     anchor,
-                    created_at_unix: u64::try_from(created).unwrap_or(0),
+                    created_at_unix: u64::try_from(row.created).unwrap_or(0),
+                    prev_batch_root: row.prev_batch_root,
                 }))
             }
         }
+    }
+
+    fn get_latest_batch_root(&self, tenant_id: &str) -> Result<Option<String>, ProofError> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn
+            .prepare_cached(
+                "SELECT merkle_root FROM batches
+                 WHERE tenant_id = ?1
+                 ORDER BY created_at_unix DESC, rowid DESC
+                 LIMIT 1",
+            )
+            .map_err(|e| map_sql_err(&e))?;
+        stmt.query_row(params![tenant_id], |r| r.get(0))
+            .optional()
+            .map_err(|e| map_sql_err(&e))
+    }
+
+    fn verify_tenant_batch_chain(&self, tenant_id: &str) -> Result<usize, ProofError> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn
+            .prepare_cached(
+                "SELECT merkle_root, prev_batch_root FROM batches
+                 WHERE tenant_id = ?1
+                 ORDER BY created_at_unix ASC, rowid ASC",
+            )
+            .map_err(|e| map_sql_err(&e))?;
+        let rows = stmt
+            .query_map(params![tenant_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+            })
+            .map_err(|e| map_sql_err(&e))?;
+
+        let mut expected_prev: Option<String> = None;
+        let mut count = 0usize;
+        for row in rows {
+            let (root, prev) = row.map_err(|e| map_sql_err(&e))?;
+            if prev != expected_prev {
+                return Err(ProofError::InvalidMerkleProof(format!(
+                    "broken batch chain at {root}: expected prev {expected_prev:?}, got {prev:?}"
+                )));
+            }
+            expected_prev = Some(root);
+            count += 1;
+        }
+        Ok(count)
     }
 
     fn insert_nda(&self, tenant_id: &str, receipt: &NdaReceipt) -> Result<(), ProofError> {
@@ -510,6 +617,15 @@ fn row_to_tenant(r: &rusqlite::Row<'_>) -> rusqlite::Result<TenantRecord> {
         rate_limit_per_min: u32::try_from(rate_limit).unwrap_or(120),
         created_at_unix: u64::try_from(created).unwrap_or(0),
     })
+}
+
+struct RawBatchRow {
+    root: String,
+    tid: String,
+    count: i64,
+    anchor_json: Option<String>,
+    created: i64,
+    prev_batch_root: Option<String>,
 }
 
 fn map_sql_err(err: &rusqlite::Error) -> ProofError {

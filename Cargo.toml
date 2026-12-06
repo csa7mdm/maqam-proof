@@ -53,3 +53,11 @@ zeroize = { version = "1.8", features = ["derive"] }
 [profile.release]
 lto = "thin"
 strip = true
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

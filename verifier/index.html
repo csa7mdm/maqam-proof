@@ -153,6 +153,7 @@
         issuedAt: 'تاريخ الإصدار (UTC)',
         fileSize: 'حجم الملف المفحوص',
         sha256: 'بصمة SHA-256',
+        blake3: 'بصمة BLAKE3',
         merkleRoot: 'جذر ميركل (RFC 6962)',
         algorithm: 'خوارزمية التوقيع',
         sigCheck: 'التحقق من التوقيع الرقمي',
@@ -179,6 +180,7 @@
         issuedAt: 'Issued At (UTC)',
         fileSize: 'Checked File Size',
         sha256: 'SHA-256 Digest',
+        blake3: 'BLAKE3 Digest',
         merkleRoot: 'RFC 6962 Merkle Root',
         algorithm: 'Signature Algorithm',
         sigCheck: 'Digital Signature Check',
@@ -228,6 +230,112 @@
     const buf = await crypto.subtle.digest('SHA-256', bytes);
     return new Uint8Array(buf);
   }
+
+  /* BLAKE3_START */
+  function blake3Hex(input) {
+    const IV = new Uint32Array([
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    ]);
+    const MSG_PERM = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
+    const CHUNK_START = 1, CHUNK_END = 2, PARENT = 4, ROOT = 8;
+    const rotr = (x, n) => ((x >>> n) | (x << (32 - n))) >>> 0;
+
+    function g(s, a, b, c, d, mx, my) {
+      s[a] = (s[a] + s[b] + mx) >>> 0; s[d] = rotr(s[d] ^ s[a], 16);
+      s[c] = (s[c] + s[d]) >>> 0;      s[b] = rotr(s[b] ^ s[c], 12);
+      s[a] = (s[a] + s[b] + my) >>> 0; s[d] = rotr(s[d] ^ s[a], 8);
+      s[c] = (s[c] + s[d]) >>> 0;      s[b] = rotr(s[b] ^ s[c], 7);
+    }
+
+    function compress(cv, blockWords, counter, blockLen, flags) {
+      const s = new Uint32Array([
+        cv[0], cv[1], cv[2], cv[3], cv[4], cv[5], cv[6], cv[7],
+        IV[0], IV[1], IV[2], IV[3],
+        counter >>> 0, Math.floor(counter / 0x100000000) >>> 0,
+        blockLen >>> 0, flags >>> 0,
+      ]);
+      let m = Uint32Array.from(blockWords);
+      for (let r = 0; r < 7; r += 1) {
+        g(s, 0, 4, 8, 12, m[0], m[1]);  g(s, 1, 5, 9, 13, m[2], m[3]);
+        g(s, 2, 6, 10, 14, m[4], m[5]); g(s, 3, 7, 11, 15, m[6], m[7]);
+        g(s, 0, 5, 10, 15, m[8], m[9]); g(s, 1, 6, 11, 12, m[10], m[11]);
+        g(s, 2, 7, 8, 13, m[12], m[13]); g(s, 3, 4, 9, 14, m[14], m[15]);
+        if (r < 6) {
+          const next = new Uint32Array(16);
+          for (let i = 0; i < 16; i += 1) next[i] = m[MSG_PERM[i]];
+          m = next;
+        }
+      }
+      for (let i = 0; i < 8; i += 1) { s[i] ^= s[i + 8]; s[i + 8] ^= cv[i]; }
+      return s;
+    }
+
+    function bytesToWords16(slice) {
+      const w = new Uint32Array(16);
+      for (let i = 0; i < slice.length; i += 1) {
+        w[i >>> 2] |= slice[i] << ((i & 3) * 8);
+      }
+      return w;
+    }
+
+    function chunkOutput(chunkBytes, chunkCounter) {
+      let cv = new Uint32Array(IV);
+      let blocksCompressed = 0;
+      let offset = 0;
+      while (chunkBytes.length - offset > 64) {
+        const words = bytesToWords16(chunkBytes.subarray(offset, offset + 64));
+        const fl = blocksCompressed === 0 ? CHUNK_START : 0;
+        cv = compress(cv, words, chunkCounter, 64, fl).subarray(0, 8);
+        blocksCompressed += 1;
+        offset += 64;
+      }
+      const rem = chunkBytes.subarray(offset);
+      const fl = (blocksCompressed === 0 ? CHUNK_START : 0) | CHUNK_END;
+      return { cv, blockWords: bytesToWords16(rem), counter: chunkCounter, blockLen: rem.length, flags: fl };
+    }
+
+    function parentOutput(leftCv, rightCv) {
+      const w = new Uint32Array(16);
+      w.set(leftCv, 0); w.set(rightCv, 8);
+      return { cv: new Uint32Array(IV), blockWords: w, counter: 0, blockLen: 64, flags: PARENT };
+    }
+
+    const cvStack = [];
+    const totalChunks = Math.max(1, Math.ceil(input.length / 1024));
+    let lastOut = null;
+    for (let c = 0; c < totalChunks; c += 1) {
+      const slice = input.subarray(c * 1024, Math.min((c + 1) * 1024, input.length));
+      const out = chunkOutput(slice, c);
+      if (c === totalChunks - 1) {
+        lastOut = out;
+      } else {
+        let newCv = compress(out.cv, out.blockWords, out.counter, out.blockLen, out.flags).subarray(0, 8);
+        let total = c + 1;
+        while ((total & 1) === 0) {
+          const p = parentOutput(cvStack.pop(), newCv);
+          newCv = compress(p.cv, p.blockWords, 0, 64, p.flags).subarray(0, 8);
+          total >>>= 1;
+        }
+        cvStack.push(newCv);
+      }
+    }
+    let rootOut = lastOut;
+    while (cvStack.length > 0) {
+      const rightCv = compress(rootOut.cv, rootOut.blockWords, rootOut.counter, rootOut.blockLen, rootOut.flags).subarray(0, 8);
+      rootOut = parentOutput(cvStack.pop(), rightCv);
+    }
+    const words = compress(rootOut.cv, rootOut.blockWords, rootOut.counter, rootOut.blockLen, rootOut.flags | ROOT).subarray(0, 8);
+    const outBytes = new Uint8Array(32);
+    for (let i = 0; i < 8; i += 1) {
+      outBytes[i * 4] = words[i] & 0xff;
+      outBytes[i * 4 + 1] = (words[i] >>> 8) & 0xff;
+      outBytes[i * 4 + 2] = (words[i] >>> 16) & 0xff;
+      outBytes[i * 4 + 3] = (words[i] >>> 24) & 0xff;
+    }
+    return bytesToHex(outBytes);
+  }
+  /* BLAKE3_END */
 
   async function verifyMerkle(merkle, digest) {
     const leafPayload = new Uint8Array(64);
@@ -338,6 +446,10 @@
         if (fileSha !== receipt.digest.sha256) {
           throw new Error('Artifact SHA-256 does not match receipt');
         }
+        const fileBlake3 = blake3Hex(bytes);
+        if (fileBlake3 !== receipt.digest.blake3) {
+          throw new Error('Artifact BLAKE3 does not match receipt');
+        }
         const fmtNum = new Intl.NumberFormat(lang);
         fileSizeDisplay = `${fmtNum.format(bytes.byteLength)} B`;
       }
@@ -360,6 +472,7 @@
         [s.fields.issuedAt, issuedDate, false],
         [s.fields.fileSize, fileSizeDisplay, false],
         [s.fields.sha256, String(receipt.digest.sha256), true],
+        [s.fields.blake3, String(receipt.digest.blake3), true],
         [s.fields.merkleRoot, receipt.merkle ? String(receipt.merkle.root) : s.none, true],
         [s.fields.algorithm, `${receipt.signature.alg} (${receipt.signature.key_id})`, true],
         [s.fields.sigCheck, sigStatus, false],

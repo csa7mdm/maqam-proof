@@ -37,3 +37,9 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **Testing Squad:** Added 500-request concurrent 5-tenant HTTP load test + adversarial security audit (`load_and_security_tests.rs`) + standalone offline AR/EN RTL/LTR White-Label Verifier (`verifier/index.html`, zero-CDN, `textContent`-only, `Intl` formatting).
 - **Verified:** `node ops/verify.mjs` 8/8 PASS (29 Rust tests + 3 SDK tests + `wasm32-check` + `verifier-html-check`, 0 clippy warnings); `staff-reviewer` Dual-Plan & Diff Audit both `APPROVED`.
 - **Next:** Phase 1 complete — ready for Warsha (`warsha.maqam.dev`) integration, GCP Always Free deployment, or Phase 2 (ITIDA HSM / EVM / ML-DSA-65).
+
+## M6 — 2026-12-06 — Breakthrough Hardening (4.03× Disk RPS, Batch Chain, Dual-Hash Verifier, WASM Profile)
+- **Performance Leap:** Tuned `SQLite` WAL (`synchronous = NORMAL`, `temp_store = MEMORY`, `cache_size = -16000`, `mmap_size = 64MB`) + `prepare_cached` on hot paths; 2,000-req concurrent 20-tenant disk stress jumped from **1,995 -> 8,046 RPS (+4.03×)**, `p50` **5.58 -> 1.20 ms (-78%)**, `p99` **15.10 -> 7.31 ms (-52%)**, `0` errors.
+- **WASM & Integrity:** Added `[profile.wasm-release]` (`opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`) cutting `proof_wasm.wasm` to **623.9 KB raw / 171.5 KB gzip** (-15%); added tamper-evident append-only `prev_batch_root` chain (`0002_batch_chain.sql` + `0002_batch_chain_down.sql` + negative tamper test); embedded spec-exact pure-JS **BLAKE3** in `verifier/index.html` (cross-verified bit-for-bit against Rust `blake3`).
+- **Verified:** `node ops/verify.mjs` 8/8 PASS (30 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings); `staff-reviewer` Dual-Plan & Diff Audit `APPROVED`.
+- **Next:** Ready for Warsha (`warsha.maqam.dev`) integration, GCP Always Free `$0` deploy, or Phase 2 (CMS SignedData X.509 pinning / ITIDA HSM / EVM / ML-DSA-65).
