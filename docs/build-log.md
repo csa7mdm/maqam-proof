@@ -43,3 +43,9 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **WASM & Integrity:** Added `[profile.wasm-release]` (`opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`) cutting `proof_wasm.wasm` to **623.9 KB raw / 171.5 KB gzip** (-15%); added tamper-evident append-only `prev_batch_root` chain (`0002_batch_chain.sql` + `0002_batch_chain_down.sql` + negative tamper test); embedded spec-exact pure-JS **BLAKE3** in `verifier/index.html` (cross-verified bit-for-bit against Rust `blake3`).
 - **Verified:** `node ops/verify.mjs` 8/8 PASS (30 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings); `staff-reviewer` Dual-Plan & Diff Audit `APPROVED`.
 - **Next:** Ready for Warsha (`warsha.maqam.dev`) integration, GCP Always Free `$0` deploy, or Phase 2 (CMS SignedData X.509 pinning / ITIDA HSM / EVM / ML-DSA-65).
+
+## M7 — 2026-12-06 — P0 Hardening: RFC 3161 CMS `SignedData` + X.509 (`CAdES`) Cryptographic Verification
+- **Delivered:** `crates/proof-tsa/src/cms_verify.rs` (`verify_cms_timestamp_resp` & `verify_timestamp_token_with_cert`) using audited pure-Rust RustCrypto (`cms`, `x509-cert`, `rsa`, `p256`, `der`, `sha2`): validates `eContentType == id-ct-TSTInfo`, RFC 5652 `contentType` + `messageDigest` signed attributes, CAdES `signingCertificateV2` cert-hash pinning, canonical `0x31` `SET OF` re-encoding, and cryptographic RSA PKCS#1 v1.5 (SHA-256/384/512) + ECDSA `prime256v1` (SHA-256) verification against pinned TSA X.509 certificates.
+- **Review Catches:** `staff-reviewer` caught cross-protocol CMS confusion (`eContentType`/`contentType`), P-256 curve/digest OID strictness, and CAdES `signingCertificateV2` test coverage before `APPROVED`.
+- **Verified:** `node ops/verify.mjs` 8/8 PASS (32 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings, `#![forbid(unsafe_code)]`).
+- **Next:** P1 (Group-Commit SQLite WAL Write Coalescer + Multi-Core / `verify_batch` Benchmarks) + Live GCP Cloud Benchmark.

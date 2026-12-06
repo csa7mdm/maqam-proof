@@ -3,6 +3,7 @@
 //! `proof-tsa` — Pure-Rust RFC 3161 Timestamp Authority client and offline verifier
 //! supporting `FreeTSA` (dev/free tier), EU eIDAS QTSPs, and Egypt ITIDA-licensed CAs.
 
+pub mod cms_verify;
 pub mod der;
 
 use std::io::Read;
@@ -10,6 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use proof_core::{ProofError, TimestampAuthority, TimestampToken};
 
+pub use cms_verify::{verify_cms_timestamp_resp, VerifiedCmsTimestamp};
 pub use der::{
     build_mock_timestamp_resp, build_timestamp_req, verify_timestamp_resp, ParsedTsaResponse,
 };
@@ -151,4 +153,24 @@ pub fn verify_timestamp_token(
     })?;
     let _ = verify_timestamp_resp(&resp_der, sha256_digest)?;
     Ok(())
+}
+
+/// Production-grade offline cryptographic verification of an RFC 3161 [`TimestampToken`]
+/// against a pinned trusted TSA X.509 certificate (`trusted_tsa_cert_der`), verifying
+/// CMS `SignedData`, `messageDigest`, `signedAttrs`, and RSA/ECDSA signature.
+///
+/// # Errors
+/// Returns [`ProofError`] if decoding, digest matching, or cryptographic verification fails.
+pub fn verify_timestamp_token_with_cert(
+    sha256_digest: &[u8; 32],
+    token: &TimestampToken,
+    trusted_tsa_cert_der: &[u8],
+) -> Result<VerifiedCmsTimestamp, ProofError> {
+    if token.hash_alg != "sha256" {
+        return Err(ProofError::UnsupportedAlgorithm(token.hash_alg.clone()));
+    }
+    let resp_der = hex::decode(&token.der_token_hex).map_err(|_| {
+        ProofError::Provider("invalid hex in TimestampToken.der_token_hex".to_owned())
+    })?;
+    verify_cms_timestamp_resp(&resp_der, sha256_digest, trusted_tsa_cert_der)
 }

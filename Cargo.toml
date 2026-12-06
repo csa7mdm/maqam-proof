@@ -28,16 +28,20 @@ pedantic = { level = "warn", priority = -1 }
 axum = "0.7"
 blake3 = "1.5"
 clap = { version = "4.5", features = ["derive"] }
+cms = "0.2"
+der = { version = "0.7", features = ["alloc", "derive", "oid"] }
 ed25519-dalek = { version = "2.1", features = ["rand_core", "zeroize"] }
 getrandom = { version = "0.2", features = ["js"] }
 hex = "0.4"
 hmac = "0.12"
 http-body-util = "0.1"
+p256 = { version = "0.13", features = ["ecdsa"] }
 proof-core = { path = "crates/proof-core" }
 proof-nda = { path = "crates/proof-nda" }
 proof-ots = { path = "crates/proof-ots" }
 proof-tsa = { path = "crates/proof-tsa" }
 rand_core = { version = "0.6", features = ["getrandom"] }
+rsa = { version = "0.9", features = ["sha2"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -48,7 +52,11 @@ tokio = { version = "1.42", features = ["macros", "net", "rt-multi-thread", "sig
 tower = { version = "0.5", features = ["util"] }
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 wasm-bindgen = "0.2"
+x509-cert = "0.2"
 zeroize = { version = "1.8", features = ["derive"] }
+
+[profile.dev.package.num-bigint-dig]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

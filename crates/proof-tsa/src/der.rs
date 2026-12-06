@@ -110,6 +110,18 @@ pub fn verify_timestamp_resp(
     resp_der: &[u8],
     expected_sha256: &[u8; 32],
 ) -> Result<ParsedTsaResponse, ProofError> {
+    let (pki_status, token_der) = extract_timestamp_token_der(resp_der)?;
+    verify_imprint_in_bytes(token_der, expected_sha256)?;
+
+    Ok(ParsedTsaResponse {
+        pki_status,
+        token_len: token_der.len(),
+    })
+}
+
+/// Validates outer DER `TimeStampResp` + `PKIStatus` (`0`/`1`) and returns
+/// `(pki_status, raw_content_info_der)` for cryptographic CMS verification.
+pub(crate) fn extract_timestamp_token_der(resp_der: &[u8]) -> Result<(u64, &[u8]), ProofError> {
     let (tag, body, rest) = read_der_tlv(resp_der)?;
     if tag != 0x30 || !rest.is_empty() {
         return Err(ProofError::Provider(
@@ -138,15 +150,22 @@ pub fn verify_timestamp_resp(
     }
 
     // 2. timeStampToken ContentInfo ::= SEQUENCE { ... }
-    let (token_tag, token_body, trailing) = read_der_tlv(after_status)?;
+    let (token_tag, _token_body, trailing) = read_der_tlv(after_status)?;
     if token_tag != 0x30 || !trailing.is_empty() {
         return Err(ProofError::Provider(
             "invalid TimeStampResp: missing or malformed timeStampToken ContentInfo".to_owned(),
         ));
     }
 
-    // 3. Verify that the token embeds the expected SHA-256 MessageImprint
-    // (either with explicit NULL params or omitted params in AlgorithmIdentifier).
+    Ok((pki_status, after_status))
+}
+
+/// Checks that `haystack` (a `TSTInfo` or `ContentInfo` DER buffer) embeds a
+/// `SHA-256` `MessageImprint` matching `expected_sha256`.
+pub(crate) fn verify_imprint_in_bytes(
+    haystack: &[u8],
+    expected_sha256: &[u8; 32],
+) -> Result<(), ProofError> {
     let expected_octet = der_octet_string(expected_sha256);
     let mut imprint_with_null = Vec::with_capacity(ALG_ID_SHA256_DER.len() + expected_octet.len());
     imprint_with_null.extend_from_slice(ALG_ID_SHA256_DER);
@@ -157,16 +176,12 @@ pub fn verify_timestamp_resp(
     imprint_no_null.extend_from_slice(&alg_no_null);
     imprint_no_null.extend_from_slice(&expected_octet);
 
-    let has_imprint = contains_subslice(token_body, &imprint_with_null)
-        || contains_subslice(token_body, &imprint_no_null);
+    let has_imprint = contains_subslice(haystack, &imprint_with_null)
+        || contains_subslice(haystack, &imprint_no_null);
     if !has_imprint {
         return Err(ProofError::DigestMismatch);
     }
-
-    Ok(ParsedTsaResponse {
-        pki_status,
-        token_len: after_status.len(),
-    })
+    Ok(())
 }
 
 fn contains_subslice(haystack: &[u8], needle: &[u8]) -> bool {
