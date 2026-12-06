@@ -7,6 +7,7 @@ members = [
     "crates/proof-tsa",
     "crates/proof-cli",
     "crates/proof-server",
+    "crates/proof-wasm",
 ]
 
 [workspace.package]
@@ -28,6 +29,7 @@ axum = "0.7"
 blake3 = "1.5"
 clap = { version = "4.5", features = ["derive"] }
 ed25519-dalek = { version = "2.1", features = ["rand_core", "zeroize"] }
+getrandom = { version = "0.2", features = ["js"] }
 hex = "0.4"
 hmac = "0.12"
 http-body-util = "0.1"
@@ -45,4 +47,5 @@ thiserror = "2.0"
 tokio = { version = "1.42", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tower = { version = "0.5", features = ["util"] }
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
+wasm-bindgen = "0.2"
 zeroize = { version = "1.8", features = ["derive"] }

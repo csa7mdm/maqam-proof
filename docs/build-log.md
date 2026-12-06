@@ -25,3 +25,9 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **Review Catches:** `staff-reviewer` hardened `GET /metrics` (`AdminAuth`), durable `webhook_events`, composite tenant PKs, and pre-slice `artifact_digest` validation in `post_nda_sign` before `APPROVED`.
 - **Verified:** `node ops/verify.mjs` 5/5 PASS (`cargo clippy -D warnings` 0 warnings, 25/25 deterministic tests + 1 opt-in `#[ignore]` live FreeTSA test).
 - **Next:** Slice 3 (`crates/proof-wasm` browser client-side hashing & offline verifier + `sdk/ts` `@maqam/proof`).
+
+## M4 — 2026-12-06 — Slice 3 (`proof-wasm` + `@maqam/proof` TypeScript SDK) Complete
+- **Delivered:** `crates/proof-wasm` (`#![forbid(unsafe_code)]`, `wasm-bindgen` streaming `WasmDigestHasher`, `hash_bytes_json`, `verify_receipt_json`, `verify_nda_receipt_json`, `hash_nda_template_json`, `hash_party_id_wasm` compiling cleanly to `wasm32-unknown-unknown`) + zero-dependency ESM/TypeScript SDK `sdk/ts` (`@maqam/proof`: `createMaqamProof`, `stampFile`, `verifyReceipt`, `signNda`, `hashPartyId`, `canonicalizeNdaText`) ready for Warsha (`warsha.maqam.dev`).
+- **Harness:** Upgraded `ops/verify.mjs` with `wasm32-check` (`wasm32-unknown-unknown`) and `sdk-ts-test` (`node --test`).
+- **Verified:** `node ops/verify.mjs` 7/7 PASS (`cargo clippy -D warnings` 0 warnings, 27 Rust tests + 3 SDK tests, `wasm32-unknown-unknown ok`); `staff-reviewer` Dual-Plan & Diff Audit both `APPROVED` on first pass.
+- **Next:** Slice 4 (Benchmarks published in `docs/BENCHMARKS.md` + Security Audit + Standalone AR/EN Offline White-Label Verifier HTML).

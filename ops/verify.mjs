@@ -86,11 +86,28 @@ if (hasCargo) {
   check('cargo-workspace-status', () => 'bootstrap phase (no Cargo.toml yet — Slice 0 will initialize workspace)');
 }
 
+// 4. WASM32 Target Compilation Check (activates once crates/proof-wasm exists)
+if (existsSync(resolve(root, 'crates/proof-wasm/Cargo.toml'))) {
+  check('wasm32-check', () => {
+    run('cargo check -p proof-wasm --target wasm32-unknown-unknown');
+    return 'wasm32-unknown-unknown ok';
+  });
+}
+
+// 5. TypeScript SDK Tests (activates once sdk/ts exists)
+if (existsSync(resolve(root, 'sdk/ts/tests/sdk.test.mjs'))) {
+  check('sdk-ts-test', () => {
+    const out = run('node --test "sdk/ts/tests/*.test.mjs"');
+    const passMatch = out.match(/pass\s+(\d+)/);
+    return passMatch ? `${passMatch[1]} passed` : 'passed';
+  });
+}
+
 const passed = results.filter((r) => r.ok).length;
 const failed = results.length - passed;
 const totalMs = Date.now() - tStart;
 
-// 4. Mizan Telemetry Ledger (append-only performance & quality evidence)
+// 6. Mizan Telemetry Ledger (append-only performance & quality evidence)
 try {
   const checkTimingsMs = Object.fromEntries(results.map((r) => [r.name, r.ms]));
   const telemetry = {
@@ -103,6 +120,7 @@ try {
     checks_ms: checkTimingsMs,
     mproof_release_kb: fileSizeKb('target/release/mproof.exe') ?? fileSizeKb('target/release/mproof'),
     server_release_kb: fileSizeKb('target/release/proof-server.exe') ?? fileSizeKb('target/release/proof-server'),
+    wasm_release_kb: fileSizeKb('target/wasm32-unknown-unknown/release/proof_wasm.wasm'),
   };
   appendFileSync(resolve(root, 'docs/verify-metrics.jsonl'), JSON.stringify(telemetry) + '\n', 'utf8');
 } catch {

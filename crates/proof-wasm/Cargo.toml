@@ -1,0 +1,22 @@
+[package]
+name = "proof-wasm"
+description = "Thin wasm-bindgen browser wrapper for zero-upload SHA-256 + BLAKE3 streaming hashing and offline ProofReceipt/NdaReceipt verification"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+getrandom.workspace = true
+proof-core.workspace = true
+proof-nda.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
