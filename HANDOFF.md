@@ -6,21 +6,21 @@ Build **Maqam Proof (`maqam-proof`)** — an AAA White-Label Proof-of-Creation, 
 ## Done
 - **M0 (Bootstrap):** Repo initialized (`E:\workspace\maqam-proof`), Mizan pack, `docs/SPEC.md`, `ops/verify.mjs`, Venture-Ready docs.
 - **M1 (Slice 0 — `proof-core`, `21e23b8`):** Cargo workspace (`unsafe_code = "forbid"`, `clippy::pedantic`), `DualDigest` (`SHA-256`+`BLAKE3`), `O(n)` RFC 6962 `MerkleTree`/`MerkleProof` (`1..=10,000` leaves), crypto-agile `Signer`/`Ed25519Signer` + `MlDsa65` slot, Phase 2/3 traits, LTV `ProofReceipt` v1.
-- **M2 (Slice 1 — `proof-nda`, `proof-tsa`, `proof-ots`, `proof-cli`):**
-  - `proof-nda`: Canonical NDA hashing, salted zero-PII party hashes, offline `NdaReceipt` v1.
-  - `proof-tsa`: Pure-Rust RFC 3161 DER `TimeStampReq`/`TimeStampResp`, `MockTsa`, `HttpTsaClient` (FreeTSA/ITIDA/eIDAS) + `#[ignore]` live smoke test.
-  - `proof-ots`: `.ots` binary commitment verifier, `MockOtsProvider`, `OtsCalendarClient`.
-  - `proof-cli` (`mproof`): `hash`, `stamp`, `verify`, `nda-sign`, `cert-html` (bilingual AR/EN RTL/LTR logical CSS, localized empty states, strict XSS escaping).
-  - Dual-Plan `PLAN APPROVED`, `node ops/verify.mjs` 5/5 PASS (19/19 tests, 0 clippy warnings), `staff-reviewer` Diff Audit `APPROVED`.
+- **M2 (Slice 1 — `proof-nda`, `proof-tsa`, `proof-ots`, `proof-cli`, `9072750`):** Click-Wrap NDA receipts, pure-Rust RFC 3161 DER TSA, OpenTimestamps `.ots` verifier, and `mproof` CLI (`hash`, `stamp`, `verify`, `nda-sign`, `cert-html` AR/EN RTL/LTR).
+- **M3 (Slice 2 — `proof-server`, `Dockerfile`, Mizan Telemetry):**
+  - Multi-tenant Axum API (`POST /v1/stamps`, `GET /v1/stamps/:id`, stateless `POST /v1/verify`, `POST /v1/nda/sign`, `GET /v1/batches/:root`, `GET /health`, `AdminAuth` `GET /metrics`).
+  - `SQLite` WAL `ProofStore` with composite `(tenant_id, ...)` PKs, `0001_init_down.sql` rollback, per-tenant `429` rate limiter, hourly Merkle batcher, raw-body HMAC-SHA256 webhooks with durable `webhook_events` replay dedupe.
+  - Multi-stage distroless `Dockerfile` (`< 15 MB`) + upgraded `ops/verify.mjs` telemetry ledger (`docs/verify-metrics.jsonl`).
+  - Dual-Plan `PLAN APPROVED`, `node ops/verify.mjs` 5/5 PASS (25/25 tests, 0 clippy warnings), `staff-reviewer` Diff Audit `APPROVED`.
 
-## Next (Slice 2)
-1. Run Dual-Plan for **Slice 2 (`crates/proof-server`)** -> get `PLAN APPROVED` from `staff-reviewer`.
-2. Implement ultra-lean Axum multi-tenant server (`tenant_id` isolation, hashed API keys, rate limiting, HMAC-SHA256 webhooks with timing-safe verify & replay dedupe, `POST /v1/stamps`, `GET /v1/stamps/:id`, `POST /v1/verify`, `POST /v1/nda/sign`, `GET /v1/batches/:root`, `GET /health`, background hourly Merkle batcher, SQLite default + pluggable storage trait, `< 15 MB` Dockerfile).
-3. Run `node ops/verify.mjs` until 5/5 green, diff-audit, commit, and update `docs/build-log.md`.
+## Next (Slice 3)
+1. Run Dual-Plan for **Slice 3 (`crates/proof-wasm` + `sdk/ts`)** -> get `PLAN APPROVED` from `staff-reviewer`.
+2. Build `crates/proof-wasm` (zero-upload client-side `SHA-256`/`BLAKE3` streaming hash + offline `ProofReceipt` verifier targeting `wasm32-unknown-unknown`) and `sdk/ts` (`@maqam/proof` 3-line TypeScript SDK: `stampFile`, `verifyReceipt`, `signNda`).
+3. Verify `node ops/verify.mjs` + TypeScript tests green, diff-audit, commit, and update `docs/build-log.md`.
 
 ## Decisions
-- Pure-Rust ASN.1/DER in `proof-tsa` + `ureq` (`rustls`) to avoid OpenSSL/C toolchain bloat and keep builds portable across Windows/Linux/macOS.
-- All default tests run 100% offline/deterministic; live FreeTSA smoke test is opt-in (`#[ignore]`).
+- Continuous Mizan Telemetry enabled in `ops/verify.mjs` and `proof-server` (`/metrics` behind `AdminAuth`) to produce verifiable performance & social-proof evidence.
+- Composite `(tenant_id, ...)` PKs prevent cross-tenant Merkle root or `receipt_id` collisions and probing.
 
 ## Verify Command
 `node ops/verify.mjs`

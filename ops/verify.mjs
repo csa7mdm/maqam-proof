@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, appendFileSync } from 'node:fs';
+import { existsSync, readFileSync, appendFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
+const tStart = Date.now();
 const results = [];
+let testsPassed = 0;
+let testsIgnored = 0;
 
 function check(name, fn) {
   const t0 = Date.now();
@@ -20,6 +23,12 @@ function check(name, fn) {
 
 function run(cmd) {
   return execSync(cmd, { cwd: root, stdio: 'pipe', encoding: 'utf8' }).trim();
+}
+
+function fileSizeKb(relPath) {
+  const full = resolve(root, relPath);
+  if (!existsSync(full)) return null;
+  return Math.round((statSync(full).size / 1024) * 10) / 10;
 }
 
 // 1. Required Venture-Ready & Mizan Docs
@@ -64,8 +73,14 @@ if (hasCargo) {
   });
   check('cargo-test', () => {
     const out = run('cargo test --workspace');
-    const summary = out.split(/\r?\n/).filter((l) => l.includes('test result:')).join(' | ');
-    return summary || 'all passed';
+    const lines = out.split(/\r?\n/).filter((l) => l.includes('test result:'));
+    for (const line of lines) {
+      const pMatch = line.match(/(\d+)\s+passed/);
+      const iMatch = line.match(/(\d+)\s+ignored/);
+      if (pMatch) testsPassed += Number(pMatch[1]);
+      if (iMatch) testsIgnored += Number(iMatch[1]);
+    }
+    return `${testsPassed} passed, ${testsIgnored} ignored`;
   });
 } else {
   check('cargo-workspace-status', () => 'bootstrap phase (no Cargo.toml yet — Slice 0 will initialize workspace)');
@@ -73,16 +88,26 @@ if (hasCargo) {
 
 const passed = results.filter((r) => r.ok).length;
 const failed = results.length - passed;
+const totalMs = Date.now() - tStart;
 
+// 4. Mizan Telemetry Ledger (append-only performance & quality evidence)
 try {
-  appendFileSync(
-    resolve(root, 'docs/verify-metrics.jsonl'),
-    JSON.stringify({ ts: new Date().toISOString(), passed, failed, hasCargo }) + '\n',
-    'utf8'
-  );
+  const checkTimingsMs = Object.fromEntries(results.map((r) => [r.name, r.ms]));
+  const telemetry = {
+    ts: new Date().toISOString(),
+    passed,
+    failed,
+    total_ms: totalMs,
+    tests_passed: testsPassed,
+    tests_ignored: testsIgnored,
+    checks_ms: checkTimingsMs,
+    mproof_release_kb: fileSizeKb('target/release/mproof.exe') ?? fileSizeKb('target/release/mproof'),
+    server_release_kb: fileSizeKb('target/release/proof-server.exe') ?? fileSizeKb('target/release/proof-server'),
+  };
+  appendFileSync(resolve(root, 'docs/verify-metrics.jsonl'), JSON.stringify(telemetry) + '\n', 'utf8');
 } catch {
   // non-fatal
 }
 
-console.log(`\nSummary: ${passed}/${results.length} checks passed.`);
+console.log(`\nSummary: ${passed}/${results.length} checks passed in ${totalMs} ms.`);
 process.exit(failed > 0 ? 1 : 0);

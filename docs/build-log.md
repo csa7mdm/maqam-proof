@@ -19,3 +19,9 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **Review Catch:** `staff-reviewer` caught hardcoded English `"None"` in AR certificate empty-state; localized to `"لا يوجد"` (AR) / `"None"` (EN) with regression test before `APPROVED`.
 - **Verified:** `node ops/verify.mjs` 5/5 PASS (`cargo clippy -D warnings` 0 warnings, 19/19 deterministic tests + 1 opt-in `#[ignore]` live FreeTSA test).
 - **Next:** Slice 2 (`proof-server` white-label multi-tenant Axum API + hourly Merkle batcher + SQLite/Postgres store + minimal Dockerfile).
+
+## M3 — 2026-12-06 — Slice 2 (`proof-server`, `Dockerfile`, Mizan Telemetry) Complete
+- **Delivered:** Multi-tenant white-label Axum server (`crates/proof-server`) with `SQLite` WAL `ProofStore` trait (`0001_init.sql` + `0001_init_down.sql` rollback), composite `(tenant_id, ...)` PKs, SHA-256 + `ConstantTimeEq` bearer auth (`TenantAuth` + operator-only `AdminAuth` on `GET /metrics`), per-tenant rate limiter (`429`), stateless `POST /v1/verify`, hourly RFC 6962 Merkle batcher with raw-body HMAC-SHA256 webhooks & durable `webhook_events` replay dedupe, zero-PII `p50/p95` metrics, `< 15 MB` distroless `Dockerfile`, and Mizan telemetry upgrade in `ops/verify.mjs`.
+- **Review Catches:** `staff-reviewer` hardened `GET /metrics` (`AdminAuth`), durable `webhook_events`, composite tenant PKs, and pre-slice `artifact_digest` validation in `post_nda_sign` before `APPROVED`.
+- **Verified:** `node ops/verify.mjs` 5/5 PASS (`cargo clippy -D warnings` 0 warnings, 25/25 deterministic tests + 1 opt-in `#[ignore]` live FreeTSA test).
+- **Next:** Slice 3 (`crates/proof-wasm` browser client-side hashing & offline verifier + `sdk/ts` `@maqam/proof`).

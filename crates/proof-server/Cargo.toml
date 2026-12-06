@@ -1,0 +1,31 @@
+[package]
+name = "proof-server"
+description = "Ultra-lean white-label multi-tenant Axum HTTP API, hourly RFC 6962 Merkle batcher, and SQLite/pluggable store for Maqam Proof"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+hex.workspace = true
+hmac.workspace = true
+proof-core.workspace = true
+proof-nda.workspace = true
+proof-ots.workspace = true
+proof-tsa.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true

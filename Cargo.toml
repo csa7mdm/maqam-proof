@@ -3,9 +3,10 @@ resolver = "2"
 members = [
     "crates/proof-core",
     "crates/proof-nda",
-    "crates/proof-tsa",
     "crates/proof-ots",
+    "crates/proof-tsa",
     "crates/proof-cli",
+    "crates/proof-server",
 ]
 
 [workspace.package]
@@ -23,18 +24,25 @@ missing_debug_implementations = "warn"
 pedantic = { level = "warn", priority = -1 }
 
 [workspace.dependencies]
+axum = "0.7"
 blake3 = "1.5"
 clap = { version = "4.5", features = ["derive"] }
 ed25519-dalek = { version = "2.1", features = ["rand_core", "zeroize"] }
 hex = "0.4"
+hmac = "0.12"
+http-body-util = "0.1"
 proof-core = { path = "crates/proof-core" }
 proof-nda = { path = "crates/proof-nda" }
 proof-ots = { path = "crates/proof-ots" }
 proof-tsa = { path = "crates/proof-tsa" }
 rand_core = { version = "0.6", features = ["getrandom"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
+subtle = "2.6"
 thiserror = "2.0"
+tokio = { version = "1.42", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower = { version = "0.5", features = ["util"] }
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 zeroize = { version = "1.8", features = ["derive"] }
