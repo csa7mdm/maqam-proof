@@ -1,0 +1,20 @@
+#![forbid(unsafe_code)]
+
+//! `proof-core` — Zero-knowledge cryptographic primitives, RFC 6962 Merkle trees,
+//! crypto-agile traits, and Long-Term Validation (LTV) `ProofReceipt` v1 schema
+//! for **Maqam Proof (وثيقة)**.
+
+pub mod digest;
+pub mod error;
+pub mod merkle;
+pub mod receipt;
+pub mod traits;
+
+pub use digest::{DigestHasher, DualDigest};
+pub use error::ProofError;
+pub use merkle::{hash_leaf, hash_node, MerkleProof, MerkleTree, ProofSide, ProofStep};
+pub use receipt::{ProofReceipt, ReceiptDraft, SCHEMA_VERSION_V1};
+pub use traits::{
+    AnchorProvider, AnchorReceipt, Ed25519Signer, ProvenanceClaim, ProvenanceHook,
+    SignatureAlgorithm, SignatureBundle, Signer, TimestampAuthority, TimestampToken,
+};
