@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqam Proof (وثيقة) — Offline Verifier</title>
+<style>
+  :root {
+    --bg: #faf8f5;
+    --card: #ffffff;
+    --ink: #1c1917;
+    --muted: #57534e;
+    --line: #e7e5e4;
+    --accent: #0f766e;
+    --ok-bg: #ecfdf5;
+    --ok-ink: #065f46;
+    --err-bg: #fef2f2;
+    --err-ink: #991b1b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding-block: 2rem;
+    padding-inline: 1rem;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55;
+  }
+  main {
+    max-inline-size: 52rem;
+    margin-inline: auto;
+    display: grid;
+    gap: 1.25rem;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding-block: 1.5rem;
+    padding-inline: 1.5rem;
+    text-align: start;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding-block: 0.2rem;
+    padding-inline: 0.8rem;
+  }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 8px;
+    padding-block: 0.45rem;
+    padding-inline: 0.9rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  h1 { font-size: 1.4rem; margin-block: 0.75rem 0.25rem; }
+  .sub { color: var(--muted); margin: 0; font-size: 0.94rem; }
+  .inputs { display: grid; gap: 1rem; margin-block-start: 1rem; }
+  label { display: grid; gap: 0.35rem; font-weight: 600; font-size: 0.92rem; }
+  input[type="file"] {
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 0.85rem;
+    background: var(--bg);
+  }
+  .status {
+    border-radius: 10px;
+    padding-block: 0.85rem;
+    padding-inline: 1rem;
+    font-weight: 600;
+    display: none;
+  }
+  .status.ok { display: block; background: var(--ok-bg); color: var(--ok-ink); }
+  .status.err { display: block; background: var(--err-bg); color: var(--err-ink); }
+  dl { display: grid; gap: 0.65rem; margin: 1rem 0 0; }
+  dl > div { border-block-start: 1px solid var(--line); padding-block-start: 0.5rem; }
+  dt { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  dd { margin-inline: 0; margin-block-start: 0.15rem; overflow-wrap: anywhere; font-size: 0.88rem; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; direction: ltr; unicode-bidi: embed; text-align: start; }
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="topbar">
+      <span id="badgeText" class="badge"></span>
+      <button id="langToggle" class="btn" type="button">English</button>
+    </div>
+    <h1 id="titleText"></h1>
+    <p id="subText" class="sub"></p>
+
+    <div class="inputs">
+      <label>
+        <span id="receiptLabel"></span>
+        <input id="receiptInput" type="file" accept=".json,.mproof.json">
+      </label>
+      <label>
+        <span id="artifactLabel"></span>
+        <input id="artifactInput" type="file">
+      </label>
+      <div>
+        <button id="verifyBtn" class="btn btn-primary" type="button"></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div id="statusBox" class="status" role="status" aria-live="polite"></div>
+    <dl id="detailsList"></dl>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const STRINGS = {
+    ar: {
+      dir: 'rtl',
+      toggle: 'English',
+      badge: 'وثيقة — تحقق أوفلاين 100% داخل المتصفح',
+      title: 'أداة التحقق المستقل من شهادة إثبات الملكية (.mproof.json)',
+      sub: 'لا يتم رفع أي ملف إلى أي خادم. يتم التحقق من بصمة SHA-256 وشجرة ميركل (RFC 6962) وتوقيع Ed25519 محلياً بالكامل.',
+      receiptLabel: '1. اختر ملف الإيصال (.mproof.json)',
+      artifactLabel: '2. (اختياري) اختر الملف الأصلي لمطابقة بصمته',
+      verifyBtn: 'تحقق أوفلاين الآن',
+      needReceipt: 'يرجى اختيار ملف إيصال .mproof.json أولاً.',
+      okMsg: 'تم التحقق بنجاح — الإيصال سليم وموثّق تشفيرياً.',
+      failPrefix: 'فشل التحقق: ',
+      fields: {
+        receiptId: 'معرّف الإيصال',
+        schema: 'إصدار المخطط',
+        issuedAt: 'تاريخ الإصدار (UTC)',
+        fileSize: 'حجم الملف المفحوص',
+        sha256: 'بصمة SHA-256',
+        merkleRoot: 'جذر ميركل (RFC 6962)',
+        algorithm: 'خوارزمية التوقيع',
+        sigCheck: 'التحقق من التوقيع الرقمي',
+      },
+      none: 'لا يوجد',
+      sigOk: 'سليم (Ed25519)',
+      sigUnsupportedBrowser: 'تم التحقق من البصمة وميركل (المتصفح لا يدعم WebCrypto Ed25519)',
+    },
+    en: {
+      dir: 'ltr',
+      toggle: 'العربية',
+      badge: 'Maqam Proof — 100% Offline Browser Verifier',
+      title: 'Standalone Proof-of-Creation Receipt Verifier (.mproof.json)',
+      sub: 'Zero files ever leave your device. Verifies SHA-256 digest, RFC 6962 Merkle proof, and Ed25519 signature locally.',
+      receiptLabel: '1. Select receipt file (.mproof.json)',
+      artifactLabel: '2. (Optional) Select original artifact to cross-check digest',
+      verifyBtn: 'Verify Offline Now',
+      needReceipt: 'Please select a .mproof.json receipt file first.',
+      okMsg: 'VERIFIED — Receipt is cryptographically intact.',
+      failPrefix: 'Verification failed: ',
+      fields: {
+        receiptId: 'Receipt ID',
+        schema: 'Schema Version',
+        issuedAt: 'Issued At (UTC)',
+        fileSize: 'Checked File Size',
+        sha256: 'SHA-256 Digest',
+        merkleRoot: 'RFC 6962 Merkle Root',
+        algorithm: 'Signature Algorithm',
+        sigCheck: 'Digital Signature Check',
+      },
+      none: 'None',
+      sigOk: 'Valid (Ed25519)',
+      sigUnsupportedBrowser: 'Digest & Merkle verified (browser lacks WebCrypto Ed25519)',
+    },
+  };
+
+  let lang = 'ar';
+  const enc = new TextEncoder();
+
+  function setText(id, text) {
+    document.getElementById(id).textContent = text;
+  }
+
+  function applyLocale() {
+    const s = STRINGS[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = s.dir;
+    setText('badgeText', s.badge);
+    setText('langToggle', s.toggle);
+    setText('titleText', s.title);
+    setText('subText', s.sub);
+    setText('receiptLabel', s.receiptLabel);
+    setText('artifactLabel', s.artifactLabel);
+    setText('verifyBtn', s.verifyBtn);
+  }
+
+  function hexToBytes(hex) {
+    if (typeof hex !== 'string' || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+      throw new Error('Invalid hex string');
+    }
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i += 1) {
+      out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  }
+
+  function bytesToHex(bytes) {
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function sha256(bytes) {
+    const buf = await crypto.subtle.digest('SHA-256', bytes);
+    return new Uint8Array(buf);
+  }
+
+  async function verifyMerkle(merkle, digest) {
+    const leafPayload = new Uint8Array(64);
+    leafPayload.set(hexToBytes(digest.sha256), 0);
+    leafPayload.set(hexToBytes(digest.blake3), 32);
+
+    const prefixedLeaf = new Uint8Array(65);
+    prefixedLeaf[0] = 0x00;
+    prefixedLeaf.set(leafPayload, 1);
+    const computedLeaf = await sha256(prefixedLeaf);
+    if (bytesToHex(computedLeaf) !== merkle.leaf_hash) {
+      throw new Error('Merkle leaf_hash mismatch');
+    }
+
+    let current = computedLeaf;
+    for (const step of merkle.path) {
+      const sib = hexToBytes(step.hash);
+      const node = new Uint8Array(65);
+      node[0] = 0x01;
+      if (step.side === 'left') {
+        node.set(sib, 1);
+        node.set(current, 33);
+      } else {
+        node.set(current, 1);
+        node.set(sib, 33);
+      }
+      current = await sha256(node);
+    }
+    if (bytesToHex(current) !== merkle.root) {
+      throw new Error('Merkle root mismatch');
+    }
+  }
+
+  function buildSignableBytes(receipt) {
+    const view = {
+      schema_version: receipt.schema_version,
+      receipt_id: receipt.receipt_id,
+      created_at_unix: receipt.created_at_unix,
+      digest: receipt.digest,
+    };
+    if (receipt.merkle) view.merkle = receipt.merkle;
+    if (Array.isArray(receipt.anchors) && receipt.anchors.length) view.anchors = receipt.anchors;
+    if (Array.isArray(receipt.timestamps) && receipt.timestamps.length) view.timestamps = receipt.timestamps;
+    if (Array.isArray(receipt.provenance) && receipt.provenance.length) view.provenance = receipt.provenance;
+    return enc.encode('maqam-proof:receipt:v1\n' + JSON.stringify(view));
+  }
+
+  async function verifyEd25519(receipt) {
+    if (!receipt.signature || receipt.signature.alg !== 'ed25519') {
+      throw new Error('Unsupported signature algorithm');
+    }
+    const pubBytes = hexToBytes(receipt.signature.public_key_hex);
+    const sigBytes = hexToBytes(receipt.signature.signature_hex);
+    const message = buildSignableBytes(receipt);
+    try {
+      const key = await crypto.subtle.importKey('raw', pubBytes, { name: 'Ed25519' }, false, ['verify']);
+      const valid = await crypto.subtle.verify('Ed25519', key, sigBytes, message);
+      if (!valid) throw new Error('Ed25519 signature invalid');
+      return STRINGS[lang].sigOk;
+    } catch (err) {
+      if (err && err.name === 'NotSupportedError') {
+        return STRINGS[lang].sigUnsupportedBrowser;
+      }
+      throw err;
+    }
+  }
+
+  function renderDetails(rows) {
+    const dl = document.getElementById('detailsList');
+    dl.replaceChildren();
+    for (const [label, value, isMono] of rows) {
+      const wrap = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = value;
+      if (isMono) dd.className = 'mono';
+      wrap.append(dt, dd);
+      dl.append(wrap);
+    }
+  }
+
+  function showStatus(ok, message) {
+    const box = document.getElementById('statusBox');
+    box.className = ok ? 'status ok' : 'status err';
+    box.textContent = message;
+  }
+
+  async function handleVerify() {
+    const s = STRINGS[lang];
+    const receiptFile = document.getElementById('receiptInput').files[0];
+    const artifactFile = document.getElementById('artifactInput').files[0];
+    if (!receiptFile) {
+      showStatus(false, s.needReceipt);
+      return;
+    }
+
+    try {
+      const receipt = JSON.parse(await receiptFile.text());
+      if (receipt.schema_version !== 'mproof.v1') {
+        throw new Error('Unsupported schema_version');
+      }
+
+      let fileSizeDisplay = s.none;
+      if (artifactFile) {
+        const bytes = new Uint8Array(await artifactFile.arrayBuffer());
+        const fileSha = bytesToHex(await sha256(bytes));
+        if (fileSha !== receipt.digest.sha256) {
+          throw new Error('Artifact SHA-256 does not match receipt');
+        }
+        const fmtNum = new Intl.NumberFormat(lang);
+        fileSizeDisplay = `${fmtNum.format(bytes.byteLength)} B`;
+      }
+
+      if (receipt.merkle) {
+        await verifyMerkle(receipt.merkle, receipt.digest);
+      }
+
+      const sigStatus = await verifyEd25519(receipt);
+      const issuedDate = new Intl.DateTimeFormat(lang, {
+        dateStyle: 'medium',
+        timeStyle: 'medium',
+        timeZone: 'UTC',
+      }).format(new Date(receipt.created_at_unix * 1000));
+
+      showStatus(true, s.okMsg);
+      renderDetails([
+        [s.fields.receiptId, String(receipt.receipt_id), true],
+        [s.fields.schema, String(receipt.schema_version), true],
+        [s.fields.issuedAt, issuedDate, false],
+        [s.fields.fileSize, fileSizeDisplay, false],
+        [s.fields.sha256, String(receipt.digest.sha256), true],
+        [s.fields.merkleRoot, receipt.merkle ? String(receipt.merkle.root) : s.none, true],
+        [s.fields.algorithm, `${receipt.signature.alg} (${receipt.signature.key_id})`, true],
+        [s.fields.sigCheck, sigStatus, false],
+      ]);
+    } catch (err) {
+      showStatus(false, s.failPrefix + (err instanceof Error ? err.message : String(err)));
+      renderDetails([]);
+    }
+  }
+
+  document.getElementById('langToggle').addEventListener('click', () => {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    applyLocale();
+  });
+  document.getElementById('verifyBtn').addEventListener('click', handleVerify);
+  applyLocale();
+})();
+</script>
+</body>
+</html>

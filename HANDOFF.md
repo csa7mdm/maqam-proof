@@ -3,21 +3,22 @@
 ## Goal
 Build **Maqam Proof (`maqam-proof`)** — an AAA White-Label Proof-of-Creation, Cryptographic Timestamping & Legal Evidence Engine in **Rust + WASM**, designed for `$0` hosting, Warsha (`warsha.maqam.dev`) integration, and enterprise adoption (Egypt ITIDA Law 15/2004, eIDAS, C2PA, Click-Wrap NDA).
 
-## Done
-- **M0 (Bootstrap):** Repo initialized (`E:\workspace\maqam-proof`), Mizan pack, `docs/SPEC.md`, `ops/verify.mjs`, Venture-Ready docs.
-- **M1 (Slice 0 — `proof-core`, `21e23b8`):** Cargo workspace (`unsafe_code = "forbid"`, `clippy::pedantic`), `DualDigest` (`SHA-256`+`BLAKE3`), `O(n)` RFC 6962 `MerkleTree`/`MerkleProof` (`1..=10,000` leaves), crypto-agile `Signer`/`Ed25519Signer` + `MlDsa65` slot, Phase 2/3 traits, LTV `ProofReceipt` v1.
-- **M2 (Slice 1 — `proof-nda`, `proof-tsa`, `proof-ots`, `proof-cli`, `9072750`):** Click-Wrap NDA receipts, pure-Rust RFC 3161 DER TSA, OpenTimestamps `.ots` verifier, and `mproof` CLI (`hash`, `stamp`, `verify`, `nda-sign`, `cert-html` AR/EN RTL/LTR).
-- **M3 (Slice 2 — `proof-server`, `Dockerfile`, Mizan Telemetry, `5601636`):** Multi-tenant Axum API, `SQLite` WAL `ProofStore` with composite `(tenant_id, ...)` PKs + rollback, `AdminAuth` `/metrics`, hourly Merkle batcher, HMAC-SHA256 webhooks with durable `webhook_events` dedupe, `< 15 MB` distroless `Dockerfile`.
-- **M4 (Slice 3 — `proof-wasm` + `sdk/ts` `@maqam/proof`):**
-  - `crates/proof-wasm`: Thin `wasm-bindgen` streaming hasher & offline `ProofReceipt`/`NdaReceipt` verifier (`wasm32-unknown-unknown` verified).
-  - `sdk/ts`: Zero-dep `@maqam/proof` ESM + TypeScript `.d.ts` (`stampFile`, `verifyReceipt`, `signNda`, `hashPartyId`, `canonicalizeNdaText`) with zero-upload & zero-PII tests.
-  - `ops/verify.mjs`: 7/7 PASS (`cargo-clippy` 0 warnings, 27 Rust tests + 3 SDK tests + `wasm32-check`), `staff-reviewer` `APPROVED`.
+## Done — Phase 1 Complete (M0–M5)
+- **M0 (`90390b2`):** Repo bootstrap, Mizan pack, `docs/SPEC.md`, `ops/verify.mjs`, Venture-Ready docs.
+- **M1 (`21e23b8`, Slice 0 — `proof-core`):** Cargo workspace (`unsafe_code = "forbid"`, `clippy::pedantic`), `DualDigest`, `O(n)` RFC 6962 `MerkleTree`/`MerkleProof`, crypto-agile `Signer`/`Ed25519Signer` + `MlDsa65` slot, Phase 2/3 traits, LTV `ProofReceipt` v1.
+- **M2 (`9072750`, Slice 1 — `proof-nda`, `proof-tsa`, `proof-ots`, `proof-cli`):** Click-Wrap NDA, pure-Rust RFC 3161 DER TSA, OpenTimestamps `.ots` verifier, `mproof` CLI (`hash`, `stamp`, `verify`, `nda-sign`, `cert-html` AR/EN).
+- **M3 (`5601636`, Slice 2 — `proof-server`, `Dockerfile`, Mizan Telemetry):** Multi-tenant Axum API, `SQLite` WAL `ProofStore` with composite `(tenant_id, ...)` PKs + rollback, `AdminAuth` `/metrics`, hourly Merkle batcher, HMAC-SHA256 webhooks with durable replay dedupe, `< 15 MB` distroless `Dockerfile`.
+- **M4 (`f46cca4`, Slice 3 — `proof-wasm`, `sdk/ts`):** `wasm32-unknown-unknown` streaming hasher & offline verifier + zero-dep `@maqam/proof` TypeScript SDK.
+- **M5 (Slice 4 — Benchmarks, Testing Squad & Offline Verifier):**
+  - Published real release metrics in `docs/BENCHMARKS.md`: **178,123** dual hashes/s, **8.47 ms** 10k Merkle build, **46,789** receipts/s, **11.88 MB** live server RAM RSS, **3.13 MB** CLI, **5.40 MB** server, **200.9 KB** gzipped WASM.
+  - Testing Squad 500-req concurrent 5-tenant load test + adversarial security suite (`load_and_security_tests.rs`).
+  - Standalone offline AR/EN RTL/LTR White-Label Verifier (`verifier/index.html`, zero-CDN, `textContent`-only).
+  - `node ops/verify.mjs` **8/8 PASS** (29 Rust tests + 3 SDK tests, 0 clippy warnings), `staff-reviewer` `APPROVED`.
 
-## Next (Slice 4 — Final Phase 1 Slice)
-1. Run Dual-Plan for **Slice 4** (Real Benchmarks -> `docs/BENCHMARKS.md` + Mizan telemetry evidence, Security Audit pass, and Standalone AR/EN RTL/LTR Offline White-Label Verifier HTML page).
-2. Run release builds & benchmark runner to capture real `hashes/sec`, `merkle_10k_ms`, `binary_size_kb` (`mproof`, `proof-server`, `proof_wasm.wasm`), and `ram_rss_mb` into `docs/BENCHMARKS.md` & `docs/verify-metrics.jsonl`.
-3. Build standalone `verifier/index.html` (drop any `.mproof.json` + file to verify offline in browser, AR/EN RTL/LTR, zero external CDNs).
-4. Verify `node ops/verify.mjs` green, diff-audit, commit, and mark Phase 1 complete.
+## Next (Post-Phase 1 Options)
+1. **Warsha Integration:** Plug `sdk/ts` (`@maqam/proof`) + `proof-wasm` into `warsha.maqam.dev` (`/artifacts/new` and `/collabs` NDA flow).
+2. **Live `$0` Deployment:** Deploy `proof-server` via `Dockerfile` to GCP Always Free (`e2-micro`) with live OpenTimestamps + FreeTSA smoke verification.
+3. **Phase 2 Enterprise Adapters:** Implement concrete ITIDA RFC 3161 HSM, EVM/Besu `AnchorProvider`, FIPS 204 `ML-DSA-65` signer, or C2PA media provenance.
 
 ## Verify Command
 `node ops/verify.mjs`

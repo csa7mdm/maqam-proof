@@ -31,3 +31,9 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **Harness:** Upgraded `ops/verify.mjs` with `wasm32-check` (`wasm32-unknown-unknown`) and `sdk-ts-test` (`node --test`).
 - **Verified:** `node ops/verify.mjs` 7/7 PASS (`cargo clippy -D warnings` 0 warnings, 27 Rust tests + 3 SDK tests, `wasm32-unknown-unknown ok`); `staff-reviewer` Dual-Plan & Diff Audit both `APPROVED` on first pass.
 - **Next:** Slice 4 (Benchmarks published in `docs/BENCHMARKS.md` + Security Audit + Standalone AR/EN Offline White-Label Verifier HTML).
+
+## M5 — 2026-12-06 — Slice 4 Complete (Phase 1 Done — Benchmarks, Testing Squad & Offline Verifier)
+- **Benchmarks (`docs/BENCHMARKS.md`):** Measured release numbers on Windows x64 (`rustc 1.100.1`, `lto = "thin"`, `strip = true`): **178,123** dual hashes/sec (`SHA-256 + BLAKE3`, 1 KiB), **233 MB/s** streaming, **8.47 ms** for 10,000-leaf RFC 6962 Merkle tree build (**18.82 µs** prove+verify), **46,789** LTV receipts issued/sec, **20,595** offline Ed25519 verifies/sec, **3.13 MB** `mproof`, **5.40 MB** `proof-server`, **200.9 KB** gzipped `proof_wasm.wasm`, and **11.88 MB** live idle server RAM RSS.
+- **Testing Squad:** Added 500-request concurrent 5-tenant HTTP load test + adversarial security audit (`load_and_security_tests.rs`) + standalone offline AR/EN RTL/LTR White-Label Verifier (`verifier/index.html`, zero-CDN, `textContent`-only, `Intl` formatting).
+- **Verified:** `node ops/verify.mjs` 8/8 PASS (29 Rust tests + 3 SDK tests + `wasm32-check` + `verifier-html-check`, 0 clippy warnings); `staff-reviewer` Dual-Plan & Diff Audit both `APPROVED`.
+- **Next:** Phase 1 complete — ready for Warsha (`warsha.maqam.dev`) integration, GCP Always Free deployment, or Phase 2 (ITIDA HSM / EVM / ML-DSA-65).

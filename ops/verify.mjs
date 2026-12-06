@@ -103,6 +103,23 @@ if (existsSync(resolve(root, 'sdk/ts/tests/sdk.test.mjs'))) {
   });
 }
 
+// 6. Standalone Offline White-Label Verifier HTML Hygiene Check
+if (existsSync(resolve(root, 'verifier/index.html'))) {
+  check('verifier-html-check', () => {
+    const html = readFileSync(resolve(root, 'verifier/index.html'), 'utf8');
+    if (!html.includes("dir: 'rtl'") || !html.includes("dir: 'ltr'")) {
+      throw new Error('verifier/index.html missing AR/EN RTL/LTR locale support');
+    }
+    if (/<(script|link)[^>]+https?:\/\//i.test(html)) {
+      throw new Error('verifier/index.html must not load external CDN scripts or styles');
+    }
+    if (/\.innerHTML\b/.test(html)) {
+      throw new Error('verifier/index.html must use textContent only (no innerHTML)');
+    }
+    return 'offline AR/EN RTL/LTR + zero-CDN + zero-innerHTML ok';
+  });
+}
+
 const passed = results.filter((r) => r.ok).length;
 const failed = results.length - passed;
 const totalMs = Date.now() - tStart;

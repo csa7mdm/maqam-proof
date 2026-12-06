@@ -49,3 +49,7 @@ tower = { version = "0.5", features = ["util"] }
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 wasm-bindgen = "0.2"
 zeroize = { version = "1.8", features = ["derive"] }
+
+[profile.release]
+lto = "thin"
+strip = true
