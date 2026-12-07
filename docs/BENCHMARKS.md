@@ -35,16 +35,20 @@ Workload: **2,000 concurrent authenticated `POST /v1/stamps`** across **20 isola
 
 ---
 
-## 2b. Live `$0/mo` GCP Always Free `e2-micro` Cloud Benchmarks (Ubuntu 24.04)
+## 2b. Live GCP Cloud Benchmarks: `$0/mo` Always Free vs Enterprise Flagship (Ubuntu 24.04)
 
-Executed directly on live GCP Always Free `e2-micro` (`us-central1`, 2 shared vCPUs Intel Xeon @ 2.20 GHz, `953 MB` RAM, `0` swap, `29 GB` `pd-standard` HDD-backed disk capped at `~150 IOPS`, `rustc 1.100.1` Linux x64 release binaries):
+Executed directly on live Google Cloud VMs using identical stripped `rustc 1.100.1` Linux x64 release binaries (`proof-server` `5.9 MB`):
+- **Free Tier (`$0/mo`):** GCP Always Free `e2-micro` (`us-central1-c`, 2 shared vCPUs Intel Xeon @ 2.20 GHz, `953 MB` RAM, `0` swap, `29 GB` `pd-standard` `~150 IOPS`).
+- **Enterprise Flagship:** GCP `c3-highcpu-22` (`us-central1-a`, 22 vCPUs Intel Xeon Platinum 8481C Sapphire Rapids @ 2.70 GHz with **AVX-512 + SHA-NI**, `44 GB` RAM, `20 GB` `pd-ssd`, deleted immediately after capture).
 
-| Workload | Live `e2-micro` (`$0/mo`) | Local Dev (`12T` NVMe) | Significance |
-|---|---:|---:|---|
-| **`shark_tank` Disk `SQLite` WAL (`2,000` concurrent stamps / 20 tenants)** | **6,916.0 RPS** (`0.29 s`, `0` errors, `p50 = 202.92 ms`, `p99 = 281.16 ms`) | **23,697 RPS** (`0.08 s`) | **46× raw `pd-standard` 150-IOPS disk limit** via Group-Commit WAL coalescing (`20` Merkle batches + `20` HMAC webhooks in `849.92 ms`) |
-| **Dual Digest (`SHA-256 + BLAKE3`, 1 KiB)** | **126,049 ops/sec** (`114,200` 1T) | **1,020,365 ops/sec** | `148 MB/s` streaming on shared 2-vCPU `$0` VM |
-| **RFC 6962 Merkle Tree (`10,000` leaves)** | **13.82 ms** build / **26.68 µs** prove+verify | **8.63 ms** / **19.83 µs** | Sub-15 ms full 10k-leaf hourly batch on `$0` VM |
-| **LTV `ProofReceipt` Issue / Batch Verify** | **31,357/s** issue · **30,518/s** batch verify | **45,251/s** · **195,267/s** | `5.9 MB` stripped Linux ELF `proof-server` binary |
+| Workload | `$0/mo` `e2-micro` (2 vCPU) | Local Dev (12T NVMe) | **Flagship `c3-highcpu-22` (22 vCPU AVX-512)** |
+|---|---:|---:|---:|
+| **`shark_tank` Disk `SQLite` WAL (`2,000` concurrent stamps / 20 tenants)** | **6,916.0 RPS** (`0.29 s`, `0` errors) | **23,697 RPS** (`0.08 s`) | **55,944.0 RPS** (`0.04 s`, `p50 = 9.38 ms`, `p99 = 21.62 ms`, `0` errors) |
+| **Dual Digest (`SHA-256 + BLAKE3`, 1 KiB)** | **126,049 ops/s** (`114,200` 1T) | **1,020,365 ops/s** | **7,806,696 ops/s** (**7.81M/s**, `493,163/s` 1T) |
+| **Dual Digest Streaming (`1 MiB`)** | **148 MB/s** (`145` 1T) | **1,256 MB/s** | **14,382 MB/s** (**14.38 GB/s**, `1,107 MB/s` 1T) |
+| **RFC 6962 Merkle Tree (`10,000` leaves)** | **13.82 ms** / **26.68 µs** | **8.49 ms** / **18.12 µs** | **2.60 ms** build / **10.43 µs** prove+verify |
+| **LTV `ProofReceipt` Issue / Batch Verify** | **31,357/s** · **30,518/s** | **45,251/s** · **195,267/s** | **51,369/s** issue · **344,071/s** offline batch verify |
+| **Full 20-Tenant Batch Flush (`2,000` stamps + `20` HMAC webhooks)** | **849.92 ms** | — | **248.08 ms** |
 
 ---
 

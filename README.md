@@ -34,15 +34,14 @@ flowchart LR
 
 Full hardware & methodology in **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)**. Every number below is reproducible with one command.
 
-| Metric | Measured Result | Reproduce |
-|---|---:|---|
-| Dual Digest (`SHA-256 + BLAKE3`, 1 KiB, 12T) | **1,020,365 ops/sec** | `cargo run --release --example bench_suite -p proof-core` |
-| Dual Digest Streaming (1 MiB, 12T) | **1,235 MB/sec (1.23 GB/s)** | `cargo run --release --example bench_suite -p proof-core` |
-| RFC 6962 Merkle Tree (10,000 leaves) | **8.63 ms** (`19.83 µs` prove+verify) | `cargo run --release --example bench_suite -p proof-core` |
-| Offline LTV Verification (`verify_batch`, 12T) | **190,138 verifies/sec** | `cargo run --release --example bench_suite -p proof-core` |
-| Concurrent Disk `SQLite` WAL (`POST /v1/stamps`, 20 tenants, Group-Commit) | **23,697 RPS** (`0.08 s` for 2,000 stamps, `0` errors) | `cargo run --release --example shark_tank -p proof-server` |
-| Live Server Idle RAM (`proof-server`) | **11.88 MB** | Fits GCP Always Free `e2-micro` (`$0/mo`) |
-| Static Binaries (`mproof` / `proof-server` / `proof_wasm.wasm`) | **3.13 MB** / **5.40 MB** / **93.6 KB gzip** | `cargo build --release --bins` & `--profile wasm-release` |
+| Metric | `$0/mo` GCP `e2-micro` | Local Dev (12T) | **GCP `c3-highcpu-22` (22 vCPU AVX-512)** | Reproduce |
+|---|---:|---:|---:|---|
+| Dual Digest (`SHA-256 + BLAKE3`, 1 KiB) | **126,049 ops/s** | **1,020,365 ops/s** | **7,806,696 ops/s (7.81M/s)** | `cargo run --release --example bench_suite -p proof-core` |
+| Dual Digest Streaming (1 MiB) | **148 MB/s** | **1,256 MB/s** | **14,382 MB/s (14.38 GB/s)** | `cargo run --release --example bench_suite -p proof-core` |
+| RFC 6962 Merkle Tree (10,000 leaves) | **13.82 ms** (`26.68 µs`) | **8.49 ms** (`18.12 µs`) | **2.60 ms** (`10.43 µs` prove+verify) | `cargo run --release --example bench_suite -p proof-core` |
+| Offline LTV Verification (`verify_batch`) | **30,518 /sec** | **195,267 /sec** | **344,071 verifies/sec** | `cargo run --release --example bench_suite -p proof-core` |
+| Disk `SQLite` WAL (`POST /v1/stamps`, 20 tenants) | **6,916 RPS** (`0` err, 46× IOPS) | **23,697 RPS** (`0.08 s`) | **55,944 RPS** (`0.04 s`, `0` errors) | `cargo run --release --example shark_tank -p proof-server` |
+| Binaries & Idle RAM (`mproof` / `server` / `WASM`) | **5.9 MB** Linux ELF | **11.88 MB** idle RAM | **3.13 MB** / **5.40 MB** / **92.4 KB** gzip (`wasm-opt -Oz`) | `cargo build --release --bins` & `--profile wasm-release` |
 
 ---
 
