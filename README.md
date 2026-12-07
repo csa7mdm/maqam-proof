@@ -7,6 +7,7 @@
 [![Unsafe Code](https://img.shields.io/badge/unsafe__code-forbid-brightgreen.svg)](Cargo.toml)
 [![WASM](https://img.shields.io/badge/WASM-wasm32--unknown--unknown-654ff0.svg)](crates/proof-wasm)
 [![Verify Harness](https://img.shields.io/badge/ops%2Fverify.mjs-8%2F8%20PASS-brightgreen.svg)](ops/verify.mjs)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/csa7mdm/maqam-proof/badge)](https://scorecard.dev/viewer/?uri=github.com/csa7mdm/maqam-proof)
 
 **Maqam Proof (وثيقة)** is a zero-knowledge, white-label **Proof-of-Creation, Cryptographic Timestamping & Click-Wrap NDA Engine** written in pure **Rust + WebAssembly**. It generates self-contained `.mproof.json` receipts and printable bilingual **AR/EN** legal evidence certificates that stay verifiable **offline forever** — even if our servers disappear.
 
