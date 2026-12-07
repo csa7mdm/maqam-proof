@@ -76,3 +76,9 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **R&D 200% Experiments (`rnd/200pct-optimizations`):**
   - `wasm-opt -Oz` (Binaryen v132): cut raw WASM `-15.3%` (`250.7 KB -> 212.4 KB`), gzip `-1.1%` (`93.4 KB -> 92.4 KB`, proving the remaining ~92 KB is irreducible Ed25519/SHA256/BLAKE3/JSON entropy) with 88/88 exports and `__wasm_bindgen_unstable` intact.
   - `sha2/asm` (`sha2-asm v0.6.4`): rejected & reverted cleanly because Windows MSVC `cl.exe` rejects GAS `.S` files while pure-Rust `sha2 v0.10.9` already uses `cpufeatures` SHA-NI intrinsics (`1,000,671` dual hashes/s 12T, `1,256 MB/s`).
+
+
+## M12 — 2026-12-07 — Live `$0/mo` GCP Always Free `e2-micro` Cloud Benchmark (`[FINAL_CLOUD_BENCH_SLOT]` Filled)
+- **Live Cloud Hardware:** `mizan-cloud-prod` (`us-central1`, GCP Always Free `e2-micro`, Ubuntu 24.04, 2 shared vCPUs Intel Xeon @ 2.20 GHz, `953 MB` RAM, `0` swap, `29 GB` `pd-standard` 150-IOPS disk). Built Linux x64 release binaries locally in WSL Ubuntu 24.04 (`rustc 1.100.1`, `proof-server` `5.9 MB`) to avoid OOM risk on the 953 MB VM, ran benchmarks in `/tmp/mp-bench`, and cleaned `/tmp/mp-bench` immediately after.
+- **Verified Live `e2-micro` Numbers:** `shark_tank` (`2,000` concurrent disk-SQLite WAL stamps / 20 tenants) hit **6,916.0 RPS** in **0.29 s** (`0` errors, `p50 = 202.92 ms`, `p99 = 281.16 ms`, `20` Merkle batches + `20` HMAC webhooks in `849.92 ms` — **46×** the raw `150 IOPS` disk limit); `bench_suite` hit **126,049** dual hashes/s (`148 MB/s`), **13.82 ms** 10k Merkle build, **31,357** issues/s, and **30,518** batch verifies/s.
+- **Launch Campaign Ready:** Injected real `e2-micro` numbers into `docs/BENCHMARKS.md` and `docs/social/CAMPAIGN-PACK-PHASE1.md` (`[FINAL_CLOUD_BENCH_SLOT]` filled across HN, r/rust, Dev.to, LinkedIn EN/AR, and X).

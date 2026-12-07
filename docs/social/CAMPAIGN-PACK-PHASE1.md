@@ -2,7 +2,7 @@
 
 > **Status:** `DRAFTED` (Do NOT publish live without `GLOBAL-PUBLISH-CALENDAR.json` slot reservation + Founder approval).
 > **Voice & Hygiene:** Zero em-dashes (`U+2014` absent), zero fabricated metrics, authentic builder tone. All numbers sourced strictly from `docs/BENCHMARKS.md` and `docs/build-log.md`.
-> **Pending Live Slot:** `[FINAL_CLOUD_BENCH_SLOT]` marks where live Linux / GCP Always Free `e2-micro` (`$0`) numbers will be injected right before launch.
+> **Live Cloud Slot (FILLED):** Verified on live `$0/mo` GCP Always Free `e2-micro` (2 shared vCPUs, 953 MB RAM, `pd-standard` 150-IOPS disk): **6,916 RPS** across 2,000 concurrent disk-SQLite stamps (`0.29 s`, `0` errors), **126,049** dual hashes/s, **13.82 ms** 10k Merkle build, **5.9 MB** Linux binary.
 
 ---
 
@@ -83,7 +83,7 @@ Current measured numbers (Windows 11 x64, `rustc 1.100.1`, `--release`):
 - 10,000-leaf RFC 6962 tree build: 8.47 ms (18.82 us prove + verify)
 - LTV `ProofReceipt` v1 (Ed25519 + JSON): 46,789 issues/sec, 20,595 offline verifies/sec
 - Multi-tenant Axum server (`proof-server`, 5.40 MB binary, 11.88 MB live idle RAM): 8,046 req/sec across 2,000 concurrent authenticated `POST /v1/stamps` on disk-backed SQLite WAL (`p50 = 1.20 ms`, `p99 = 7.31 ms`, 0 errors)
-- [FINAL_CLOUD_BENCH_SLOT]
+- Live `$0/mo` GCP Always Free `e2-micro` (2 shared vCPUs, 953 MB RAM, 150-IOPS `pd-standard` disk, Ubuntu 24.04): **6,916 RPS** across 2,000 concurrent disk-SQLite stamps (`0.29 s`, `0` errors, 46x raw disk IOPS via Group-Commit WAL), 126,049 dual hashes/sec, 13.82 ms 10k Merkle build, 30,518 batch verifies/sec, 5.9 MB Linux binary.
 
 Reproduce the core crypto suite locally:
 `cargo run --release --example bench_suite -p proof-core`
@@ -123,7 +123,7 @@ Our initial M5 disk-backed SQLite WAL stress test (2,000 concurrent authenticate
 
 In M6, tuning SQLite WAL pragmas (`synchronous = NORMAL`, `temp_store = MEMORY`, `cache_size = -16000`, `mmap_size = 64MB`) plus `prepare_cached` on the hot paths jumped it to **8,046 req/sec (+4.03x)**, cutting `p50` to **1.20 ms (-78%)** and `p99` to **7.31 ms (-52%)** with `0` errors and **11.88 MB** live idle RAM (`WorkingSet64`).
 
-[FINAL_CLOUD_BENCH_SLOT]
+**Live `$0/mo` GCP Always Free `e2-micro` verification (Ubuntu 24.04, 2 shared vCPUs, 953 MB RAM, 150-IOPS `pd-standard` disk):** Running the exact same `shark_tank` stress test (2,000 concurrent authenticated `POST /v1/stamps` across 20 tenants) with Group-Commit SQLite WAL coalescing sustained **6,916 RPS** in **0.29 s** (`0` errors, `p50 = 202.92 ms`, `p99 = 281.16 ms`), **46x** the raw disk IOPS limit, alongside **126,049** dual hashes/s, **13.82 ms** 10k Merkle build, and **30,518** batch verifies/s from a **5.9 MB** Linux binary.
 
 ### Reproduce in 1 line
 ```bash
@@ -155,7 +155,7 @@ While building **Maqam Proof** (`maqam-proof`), the evidence engine powering **W
 
 On our first M5 multi-tenant stress test (2,000 concurrent authenticated `POST /v1/stamps` across 20 tenants on disk-backed SQLite WAL), throughput stalled at **1,995 req/sec** (`p50 = 5.58 ms`, `p99 = 15.10 ms`). After targeted SQLite WAL pragma tuning and `prepare_cached` optimization, the exact same workload jumped **4.03x to 8,046 req/sec** (`p50 = 1.20 ms`, `p99 = 7.31 ms`, `0` errors).
 
-[FINAL_CLOUD_BENCH_SLOT]
+On a live `$0/mo` GCP Always Free `e2-micro` VM (Ubuntu 24.04, 2 shared vCPUs, 953 MB RAM, 150-IOPS `pd-standard` disk), our Group-Commit SQLite WAL coalescer sustained **6,916 RPS** across 2,000 concurrent authenticated stamps in **0.29 s** (`0` errors, 46x raw disk IOPS), with **126,049** dual hashes/s and **13.82 ms** 10k-leaf Merkle builds from a **5.9 MB** binary.
 
 Here is the exact engineering breakdown of how we got there, plus how we implemented zero-`unsafe` pure-Rust RFC 3161 CMS/X.509 (`CAdES`) verification without OpenSSL.
 ```
@@ -166,7 +166,7 @@ Here is the exact engineering breakdown of how we got there, plus how we impleme
 3. **The 4.03x SQLite WAL Breakthrough (`1,995 -> 8,046 RPS`):** Breaking down `synchronous = NORMAL`, `temp_store = MEMORY`, `cache_size = -16000`, `mmap_size = 64MB`, `prepare_cached`, and multi-tenant composite `(tenant_id, ...)` primary keys (`p50` `-78%`, `p99` `-52%`).
 4. **Tamper-Evident Batch Chains & Zero-PII Security:** `0002_batch_chain.sql` (`prev_batch_root`), `ConstantTimeEq` SHA-256 bearer auth, `AdminAuth` `/metrics` isolation, and durable `webhook_events` replay deduplication.
 5. **No OpenSSL Allowed: Pure-Rust RFC 3161 CMS `SignedData` + X.509 (`CAdES`):** Walking through `crates/proof-tsa/src/cms_verify.rs` (`id-ct-TSTInfo` cross-protocol checks, canonical `0x31` `SET OF` re-encoding, `signingCertificateV2` pinning, RSA PKCS#1 v1.5 + ECDSA `prime256v1`).
-6. **Cloud Reality Check (`[FINAL_CLOUD_BENCH_SLOT]`):** Local Windows `x64` vs live GCP Always Free `e2-micro` (`$0`) numbers and why disk IOPS vs group-commit coalescing matters next.
+6. **Cloud Reality Check (GCP Always Free `e2-micro`):** Local Windows `x64` (`23,697 RPS`) vs live `$0/mo` GCP `e2-micro` (`6,916 RPS` on 150-IOPS `pd-standard`, `0` errors) and how Group-Commit WAL beats raw disk IOPS by 46x.
 7. **Try It Offline in 30 Seconds:** `cargo run --release --example bench_suite -p proof-core`, `node ops/verify.mjs` (`8/8 PASS`), and inspecting a `ProofReceipt` offline in `verifier/index.html`.
 
 ---
@@ -195,7 +195,7 @@ Client-side SHA-256 + BLAKE3 hashing runs in browser WASM (171.5 KB gzipped) or 
 - 178,123 dual hashes/sec (`SHA-256 + BLAKE3`)
 - 8,046 concurrent stamps/sec across 20 isolated tenants on disk-backed SQLite WAL (`p50 = 1.20 ms`, 0 errors)
 - 5.40 MB server binary using 11.88 MB live idle RAM
-- [FINAL_CLOUD_BENCH_SLOT]
+- Live `$0/mo` GCP Always Free `e2-micro` (953 MB RAM, 150-IOPS disk): 6,916 RPS across 2,000 concurrent disk-SQLite stamps (0 errors, 46x raw disk IOPS) and 126,049 dual hashes/sec.
 
 Every claim is backed by an automated 8/8 verification suite (32 Rust tests, 4 SDK/BLAKE3 tests, 0 clippy warnings) and an offline HTML verifier with zero CDN dependencies.
 
@@ -230,7 +230,7 @@ Built for Warsha (https://warsha.maqam.dev) & Maqam Lab (https://maqam.dev)
 - 178,123 بصمة مزدوجة في الثانية (SHA-256 + BLAKE3)
 - 8,046 طلب ختم متزامن في الثانية لـ 20 مستأجر معزول على SQLite WAL (بزمن استجابة وسطي 1.20 مللي ثانية وصفر أخطاء)
 - حجم السيرفر 5.40 MB وبيستهلك 11.88 MB رام فقط في وضع السكون (جاهز للاستضافة المجانية أو Docker معزول للبنوك والشركات)
-- [FINAL_CLOUD_BENCH_SLOT]
+- قياس حي على سيرفر GCP المجاني (`e2-micro` بـ 953 MB رام وقرص 150 IOPS بتكلفة $0/شهر): **6,916 طلب ختم في الثانية** عبر 2,000 طلب متزامن بصفر أخطاء (46 ضعف حد القرص) و126,049 بصمة مزدوجة في الثانية.
 
 «وثيقة» هتحمي أفكار وأكواد المبدعين في منصة «ورشة» (warsha.maqam.dev)، ومتاحة للشركات والبنوك عبر معمل «مقام» (maqam.dev).
 
@@ -250,12 +250,11 @@ Built for Warsha (https://warsha.maqam.dev) & Maqam Lab (https://maqam.dev)
 
 ### 3.5 X / Twitter 4-Tweet Thread (Every Tweet Strictly <= 260 Effective Chars, `t.co = 23`)
 
-**Tweet 1/4** *(Effective length: 236 chars, 1 URL = 23)*
+**Tweet 1/4** *(Effective length: 247 chars, 1 URL = 23)*
 ```text
 Built Maqam Proof in Rust + WASM (`#![forbid(unsafe_code)]`): prove authorship & Click-Wrap NDAs without uploading raw files.
 
-5.40 MB server, 11.88 MB RAM, 8,046 RPS on disk SQLite WAL.
-[FINAL_CLOUD_BENCH_SLOT]
+5.9 MB Linux binary, 92.4 KB WASM, 6,916 RPS on a $0/mo GCP e2-micro (0 errors).
 
 https://github.com/csa7mdm/maqam-proof
 ```
