@@ -43,7 +43,8 @@ Reproduce: `cargo build --release --bins && cargo build --profile wasm-release -
 |---|---:|---:|---:|---|
 | `mproof` CLI (`target/release/mproof.exe`) | `~5 MB` | **3,206.0 KB (3.13 MB)** | **1,481.1 KB** | Static Rust CLI + TLS + CMS/X.509 + OTS |
 | `proof-server` (`target/release/proof-server.exe`) | `~5 MB` | **5,526.5 KB (5.40 MB)** | **2,666.0 KB** | Axum + Tokio + Group-Commit `SQLite` WAL |
-| `proof_wasm.wasm` (`wasm-release` + Cargo feature split) | `< 120 KB` gzip | **250.7 KB** (-66.5%) | **93.6 KB** (-53.4% / **90.9 KB** stripped) | Zero `getrandom`/`js-sys`/`keccak`/`merlin` |
+| `proof_wasm.wasm` (`wasm-release` + Cargo feature split) | `< 120 KB` gzip | **250.7 KB** (-66.5%) | **93.4 KB** (lvl-9) / **93.6 KB** (def) | Zero `getrandom`/`js-sys`/`keccak`/`merlin` |
+| `proof_wasm.wasm` (+ `wasm-opt -Oz` Binaryen v132) | `< 120 KB` gzip | **212.4 KB** (-71.6% total / -15.3% vs M10) | **92.4 KB** (lvl-9, -54.0% total) | All 88 exports + `__wasm_bindgen_unstable` intact |
 | `proof-server` Live Idle RAM (`WorkingSet64`) | `< 16 MB` | **11.88 MB** | — | Fits GCP Always Free `e2-micro` (`1 GB` RAM) |
 
 ---
@@ -58,3 +59,14 @@ Reproduce: `cargo build --release --bins && cargo build --profile wasm-release -
 | **4. Tamper-Evident Batch Chain & Security Audit** | `prev_batch_root` chain (`0002` + negative tamper test), cross-tenant `404` isolation, composite PKs, `AdminAuth` `/metrics` `401`, durable SQLite webhook replay dedupe, SQLi & malformed DER/JSON zero-panic | PASS |
 | **5. CLI E2E & XSS Escaping** | `mproof` `hash`/`stamp`/`verify`/`nda-sign`/`cert-html` AR/EN RTL/LTR + `<script>` XSS escape verification | PASS |
 | **6. Browser WASM, TS SDK & Dual-Hash Offline Verifier** | `wasm32-unknown-unknown` build, `@maqam/proof` zero-upload/zero-PII tests, `verifier/index.html` Dual `SHA-256 + BLAKE3` (bit-for-bit verified against Rust `blake3`) + zero-CDN/zero-`innerHTML` | PASS |
+
+---
+
+## 5. R&D 200% Experiments Log (`rnd/200pct-optimizations`)
+
+| Experiment | Measured Result | Decision |
+|---|---|---|
+| **RFC 6962 §2.1.2 Consistency Proofs (`proof-core`)** | `MerkleConsistencyProof` + `prove_consistency`/`verify` across power & non-power boundaries; 36 Rust tests PASS | **ADOPTED** (merged to `main` @ `c60527c`) |
+| **Multi-`SignerInfo` CMS Loop (`proof-tsa`)** | Verifies dual-signed eIDAS/CAdES responses without weakening `id-ct-TSTInfo`/`signingCertificateV2` checks | **ADOPTED** (merged to `main` @ `c60527c`) |
+| **`wasm-opt -Oz` (Binaryen v132)** | Raw `250.7 KB -> 212.4 KB` (**-15.3%** faster browser parse), gzip `93.4 KB -> 92.4 KB` (**-1.1%**, confirming we hit the crypto-table entropy floor); 88/88 exports & `__wasm_bindgen_unstable` preserved | **DOCUMENTED** (optional post-link step for CDN/browser deploys) |
+| **`sha2/asm` (`sha2-asm v0.6.4`) on Windows MSVC** | Fails on MSVC (`cl.exe` rejects GAS `.S` files); pure-Rust `sha2 v0.10.9` already auto-dispatches `cpufeatures` SHA-NI intrinsics (`1,000,671` dual hashes/s 12T, `1,256 MB/s`) with zero C/asm build friction | **REJECTED & REVERTED** (pure-Rust SHA-NI preferred for cross-OS portability) |

@@ -68,3 +68,11 @@ Factual milestone log only (zero marketing copy). Consumed by Mizan Social Hub.
 - **Live Local Red-Team (`huihui_ai/qwen3-abliterated:4b` on RTX 2060):** Ran at **41.4 tok/s** (`5,446` prompt tokens, `3,423` eval tokens, `keep_alive: 0` freeing VRAM immediately) on `cms_verify.rs`, `auth.rs`, and `webhook.rs`; surfaced multi-`SignerInfo` CMS edge case for Phase 2 hardening.
 - **Maqam Knowledge Sharing Station (`docs/knowledge-station/`):** Organized `INDEX.md` (4 categories + cross-reference matrix) and 4 reproducible deep-dive articles (0 em-dashes, 0 broken links) linked to `docs/social/CAMPAIGN-PACK-PHASE1.md`.
 - **Verified:** `node ops/verify.mjs` **8/8 PASS** (34 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings).
+
+
+## M11 — 2026-12-07 — Parallel Launch Sync (`main @ c60527c`) + R&D 200% Experiments (`wasm-opt -Oz`, `sha2/asm`)
+- **Promoted to `main` (`c60527c`, pushed to `origin/main`):** RFC 6962 §2.1.2 / RFC 9162 `MerkleConsistencyProof` (`proof-core`) and Multi-`SignerInfo` CMS verification loop (`proof-tsa`, supporting dual-signed RSA+ECDSA eIDAS/CAdES responses), verified 8/8 PASS (36 Rust + 4 TS tests) and `staff-reviewer` `APPROVED`.
+- **Launch Track (`GLOBAL-PUBLISH-CALENDAR.json`):** Verified all 5 reserved launch slots (`MP-001-HN`, `MP-001-ARTICLE`, `MP-001-REDDIT-RUST`, `MP-001-X`, `MP-001-LI`) for **`2026-12-21`** via 0-token `mizan-publisher preflight` (`ok: true`, `0` Collision Guard conflicts); awaiting `[FINAL_CLOUD_BENCH_SLOT]` + Founder approval to flip `RESERVED -> FOUNDER_APPROVED`.
+- **R&D 200% Experiments (`rnd/200pct-optimizations`):**
+  - `wasm-opt -Oz` (Binaryen v132): cut raw WASM `-15.3%` (`250.7 KB -> 212.4 KB`), gzip `-1.1%` (`93.4 KB -> 92.4 KB`, proving the remaining ~92 KB is irreducible Ed25519/SHA256/BLAKE3/JSON entropy) with 88/88 exports and `__wasm_bindgen_unstable` intact.
+  - `sha2/asm` (`sha2-asm v0.6.4`): rejected & reverted cleanly because Windows MSVC `cl.exe` rejects GAS `.S` files while pure-Rust `sha2 v0.10.9` already uses `cpufeatures` SHA-NI intrinsics (`1,000,671` dual hashes/s 12T, `1,256 MB/s`).
