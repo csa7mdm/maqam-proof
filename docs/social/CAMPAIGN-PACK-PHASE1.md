@@ -35,7 +35,7 @@ Every outbound touchpoint feeds verifiable evidence, interactive zero-install pr
   [HN / r/rust / X / LinkedIn]
          |
          v
-  GitHub Repo (github.com/maqam-lab/maqam-proof)
+  GitHub Repo (github.com/csa7mdm/maqam-proof)
     |-- README.md -----------------> docs/BENCHMARKS.md (178k hashes/s, 8,046 RPS, 11.88 MB RAM)
     |-- README.md -----------------> Live Offline Verifier (verifier/index.html via GitHub Pages)
     |-- Cargo workspace -----------> Mizan Testing & Telemetry (ops/verify.mjs 8/8 PASS -> docs/verify-metrics.jsonl)
@@ -48,8 +48,8 @@ Every outbound touchpoint feeds verifiable evidence, interactive zero-install pr
 
 | Node | Canonical URL / Path | Links Out To | Purpose in Funnel |
 |---|---|---|---|
-| **GitHub Repo** | `https://github.com/maqam-lab/maqam-proof` | `docs/BENCHMARKS.md`, Live `verifier/index.html`, `warsha.maqam.dev`, `maqam.dev`, Mizan (`github.com/csa7mdm/mizan`) | Technical trust anchor (`#![forbid(unsafe_code)]`, source code, `ops/verify.mjs`) |
-| **Benchmarks Ledger** | `https://github.com/maqam-lab/maqam-proof/blob/main/docs/BENCHMARKS.md` | `crates/proof-core/examples/bench_suite.rs`, `docs/verify-metrics.jsonl`, `[FINAL_CLOUD_BENCH_SLOT]` | Empirical proof for systems engineers (`8,046 RPS`, `11.88 MB` RAM) |
+| **GitHub Repo** | `https://github.com/csa7mdm/maqam-proof` | `docs/BENCHMARKS.md`, Live `verifier/index.html`, `warsha.maqam.dev`, `maqam.dev`, Mizan (`github.com/csa7mdm/mizan`) | Technical trust anchor (`#![forbid(unsafe_code)]`, source code, `ops/verify.mjs`) |
+| **Benchmarks Ledger** | `https://github.com/csa7mdm/maqam-proof/blob/main/docs/BENCHMARKS.md` | `crates/proof-core/examples/bench_suite.rs`, `docs/verify-metrics.jsonl`, `[FINAL_CLOUD_BENCH_SLOT]` | Empirical proof for systems engineers (`8,046 RPS`, `11.88 MB` RAM) |
 | **Offline Verifier** | `https://maqam-lab.github.io/maqam-proof/verifier/` (or `verify.maqam.dev`) | Repo + `sdk/ts` (`@maqam/proof`) + `crates/proof-wasm` | Zero-upload browser Dual `SHA-256 + BLAKE3` demo (no CDN, no server) |
 | **Warsha** | `https://warsha.maqam.dev` | Powered-by badge -> `maqam-proof` repo + `verifier/index.html` | First live consumer protecting builder repos, ideas, and indie scripts |
 | **Maqam Lab** | `https://maqam.dev` | Enterprise white-label licensing, ITIDA Law 15/2004 & eIDAS TSA, `maqam-proof` | B2B/Enterprise conversion (banks, legaltech, media studios, air-gapped Docker) |
@@ -65,7 +65,7 @@ Every outbound touchpoint feeds verifiable evidence, interactive zero-install pr
 `Show HN: Maqam Proof - Zero-knowledge timestamping engine in Rust/WASM (11.9MB RAM)`
 
 **URL:**
-`https://github.com/maqam-lab/maqam-proof`
+`https://github.com/csa7mdm/maqam-proof`
 
 **Technical Comment (post immediately after submitting):**
 ```text
@@ -107,8 +107,8 @@ Hey `r/rust`,
 
 I just finished Phase 1 + P0 CMS hardening of **Maqam Proof** (`maqam-proof`), a multi-tenant white-label cryptographic timestamping, Click-Wrap NDA, and RFC 6962 Merkle evidence engine built across 7 Rust crates with `#![forbid(unsafe_code)]` and `clippy::pedantic` enabled workspace-wide.
 
-Repo: https://github.com/maqam-lab/maqam-proof
-Benchmarks & Testing Squad report: https://github.com/maqam-lab/maqam-proof/blob/main/docs/BENCHMARKS.md
+Repo: https://github.com/csa7mdm/maqam-proof
+Benchmarks & Testing Squad report: https://github.com/csa7mdm/maqam-proof/blob/main/docs/BENCHMARKS.md
 
 ### Architecture (7 crates + TS SDK + offline HTML verifier)
 - `proof-core`: `DualDigest` (`sha2` + `blake3`), O(n) RFC 6962 Merkle tree (`0x00`/`0x01` domain separation), crypto-agile `Signer` trait (`Ed25519Signer` + `MlDsa65` PQC stub), and offline-verifiable LTV `ProofReceipt` v1.
@@ -206,8 +206,8 @@ GitHub repo, benchmarks, and live offline verifier in the first comment.
 
 **First Comment (English):**
 ```text
-Source code & 8/8 verification suite: https://github.com/maqam-lab/maqam-proof
-Full benchmarks & Mizan Testing Squad report: https://github.com/maqam-lab/maqam-proof/blob/main/docs/BENCHMARKS.md
+Source code & 8/8 verification suite: https://github.com/csa7mdm/maqam-proof
+Full benchmarks & Mizan Testing Squad report: https://github.com/csa7mdm/maqam-proof/blob/main/docs/BENCHMARKS.md
 Built for Warsha (https://warsha.maqam.dev) & Maqam Lab (https://maqam.dev)
 ```
 
@@ -241,8 +241,8 @@ Built for Warsha (https://warsha.maqam.dev) & Maqam Lab (https://maqam.dev)
 
 **First Comment (Arabic):**
 ```text
-الكود المصدري على GitHub: https://github.com/maqam-lab/maqam-proof
-تقرير الأداء والأرقام المقاسة: https://github.com/maqam-lab/maqam-proof/blob/main/docs/BENCHMARKS.md
+الكود المصدري على GitHub: https://github.com/csa7mdm/maqam-proof
+تقرير الأداء والأرقام المقاسة: https://github.com/csa7mdm/maqam-proof/blob/main/docs/BENCHMARKS.md
 أداة التحقق المستقلة (Offline) ومنصة ورشة: https://warsha.maqam.dev | https://maqam.dev
 ```
 
@@ -257,7 +257,7 @@ Built Maqam Proof in Rust + WASM (`#![forbid(unsafe_code)]`): prove authorship &
 5.40 MB server, 11.88 MB RAM, 8,046 RPS on disk SQLite WAL.
 [FINAL_CLOUD_BENCH_SLOT]
 
-https://github.com/maqam-lab/maqam-proof
+https://github.com/csa7mdm/maqam-proof
 ```
 
 **Tweet 2/4** *(Effective length: 252 chars, 0 URLs)*
@@ -278,7 +278,7 @@ We added pure-Rust RFC 3161 CMS SignedData + X.509 (CAdES) verification (RSA PKC
 Tuning SQLite WAL + prepare_cached took 2,000-req multi-tenant load from 1,995 to 8,046 RPS (+4.03x, p50 1.20 ms, 0 errors).
 
 8/8 verify suite passing. Built for Warsha & enterprises:
-https://github.com/maqam-lab/maqam-proof/blob/main/docs/BENCHMARKS.md
+https://github.com/csa7mdm/maqam-proof/blob/main/docs/BENCHMARKS.md
 https://warsha.maqam.dev
 ```
 
@@ -291,7 +291,7 @@ Inspecting the actual repository (`maqam-proof`) revealed **7 concrete credibili
 | # | Blind Spot Found in Repo | Why HN / `r/rust` Will Roast It | Exact Fix Before Publish | Priority |
 |---|---|---|---|---|
 | 1 | **License Mismatch (`Cargo.toml` vs `LICENSE` / `README.md`)** | `Cargo.toml` says `license = "Apache-2.0 OR MIT"`, while `LICENSE` & `README.md` are **PolyForm Noncommercial 1.0.0**. `r/rust` and HN check `LICENSE` immediately; a mismatch looks sloppy and non-OSI licenses trigger backlash on `Show HN`. | Align `Cargo.toml` and `LICENSE`/`README.md` (either dual-license core MIT/Apache-2.0 with enterprise HSM/compliance extensions commercial, or set `Cargo.toml` `license-file = "LICENSE"` and state terms clearly up front). | **P0 (Blocker)** |
-| 2 | **Repo Not Pushed Publicly (`git remote -v` empty) + Missing GitHub Metadata** | All campaign links point to `https://github.com/maqam-lab/maqam-proof`, which has no configured git remote yet, and needs GitHub repo description, topics (`rust`, `wasm`, `rfc3161`, `blake3`, `opentimestamps`), and release tags. | Create & push `maqam-lab/maqam-proof` publicly, set description/topics, and tag `v0.1.0`. | **P0 (Blocker)** |
+| 2 | **Repo Not Pushed Publicly (`git remote -v` empty) + Missing GitHub Metadata** | All campaign links point to `https://github.com/csa7mdm/maqam-proof`, which has no configured git remote yet, and needs GitHub repo description, topics (`rust`, `wasm`, `rfc3161`, `blake3`, `opentimestamps`), and release tags. | Create & push `csa7mdm/maqam-proof` publicly, set description/topics, and tag `v0.1.0`. | **P0 (Blocker)** |
 | 3 | **No `.github/workflows/` CI or Public Linux / Bencher.dev Benchmarks** | `.github/` does not exist yet. All numbers in `docs/BENCHMARKS.md` are self-reported Windows 11 x64 runs (`rustc 1.100.1`). Systems engineers distrust unverified local Windows benchmarks. | Add `.github/workflows/ci.yml` (`node ops/verify.mjs` on `ubuntu-latest`) + `.github/workflows/benchmarks.yml` with `bencher.dev` badge + populate `[FINAL_CLOUD_BENCH_SLOT]` with GCP `e2-micro` (`$0`) Linux numbers. | **P0 (Blocker)** |
 | 4 | **2,000-Req Disk-SQLite Shark Tank Benchmark Not a 1-Line Example** | `crates/proof-core/examples/bench_suite.rs` exists, but `crates/proof-server/examples/` is **empty** (`load_and_security_tests.rs` only has the 500-req in-memory test). If a reader tries to reproduce `8,046 RPS`, there is no single example command for it. | Extract the 2,000-req 20-tenant disk-SQLite WAL stress test into `crates/proof-server/examples/shark_tank.rs` and document its 1-line `cargo run --release --example shark_tank -p proof-server` command in `docs/BENCHMARKS.md`. | **P0 (Blocker)** |
 | 5 | **No `SECURITY.md` or Formal Threat-Model / Key-Rotation Doc** | Claiming "bank-grade RFC 3161 CMS + zero-knowledge hashing" without a `SECURITY.md` (disclosure policy, cryptographic assumptions, non-goals, key rotation, and `MockTsa`/`MockOtsProvider` vs production CAs) is a major security-audit red flag. | Add root `SECURITY.md` covering disclosure email, pinned CA verification guarantees, `Ed25519 -> ML-DSA-65` migration path, and explicit non-goals. | **P1** |
