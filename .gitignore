@@ -19,3 +19,4 @@ _scratch/
 *.sqlite-wal
 *.sqlite-shm
 *.log
+docs/verify-metrics.jsonl

@@ -8,7 +8,7 @@
 
 ## 1. Collision Guard Check (`GLOBAL-PUBLISH-CALENDAR.json`)
 
-Checked against `C:\Users\csa7m\.claude\brain\ops\social-hub\GLOBAL-PUBLISH-CALENDAR.json` (`updatedAt: 2026-12-06T03:08:02Z`) and `ops/social-hub/AGENTS.md`:
+Checked against the central `GLOBAL-PUBLISH-CALENDAR.json` (`updatedAt: 2026-12-06T03:08:02Z`) and `ops/social-hub/AGENTS.md`:
 
 ### Active Cross-Project Spacing Rules
 | Platform / Group | Min Spacing (`all-projects`) | Daily Cap (Cairo) | Current Blocking Items | Earliest Clean Maqam Proof Window (Cairo, UTC+2) |
@@ -23,7 +23,7 @@ Checked against `C:\Users\csa7m\.claude\brain\ops\social-hub\GLOBAL-PUBLISH-CALE
 - **Do NOT launch Show HN before `2026-12-15 15:00+02:00`** unless Founder explicitly shifts `LX-001-HN`. HN already enforced a `"posting too fast"` cooldown on Dec 6 (`GLOBAL-PUBLISH-CALENDAR.json` line 987), and the Hub enforces a strict 168h cross-project gap.
 - **`4:1` `ecomm:safy` mix rule** applies only to shared personal IG/TikTok accounts (`@a7mdmu1`, `@csa7mdm`), not to technical/enterprise channels (`HN`, `r/rust`, `Dev.to`, `LinkedIn`, `X`).
 - **`optimize` Floor-Until-72h Rule:** Keep empirical spacing floors locked until `analytics-history.jsonl` + Meta snapshots pass `>= 72h` and `>= 30` posts.
-- **Pre-reserve command before publishing:** `node E:\Brain\personal\mizan-publisher\cli.mjs preflight <itemId>` then `reserve <itemId>`.
+- **Pre-reserve command before publishing:** `mizan-publisher preflight <itemId>` then `reserve <itemId>`.
 
 ---
 
@@ -286,7 +286,7 @@ https://warsha.maqam.dev
 
 ## 4. Blind Spots & Pre-Launch Credibility Checklist
 
-Inspecting the actual repository (`e:\workspace\maqam-proof`) revealed **7 concrete credibility gaps** that MUST be closed before publishing on Hacker News, `r/rust`, or Dev.to:
+Inspecting the actual repository (`maqam-proof`) revealed **7 concrete credibility gaps** that MUST be closed before publishing on Hacker News, `r/rust`, or Dev.to:
 
 | # | Blind Spot Found in Repo | Why HN / `r/rust` Will Roast It | Exact Fix Before Publish | Priority |
 |---|---|---|---|---|
