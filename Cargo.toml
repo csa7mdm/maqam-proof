@@ -32,7 +32,7 @@ cms = "0.2"
 der = { version = "0.7", features = ["alloc", "derive", "oid"] }
 ed25519-dalek = { version = "2.1", default-features = false, features = ["fast", "zeroize"] }
 hex = "0.4"
-hmac = "0.12"
+hmac = "0.13"
 http-body-util = "0.1"
 p256 = { version = "0.13", features = ["ecdsa"] }
 proof-core = { path = "crates/proof-core", default-features = false }
