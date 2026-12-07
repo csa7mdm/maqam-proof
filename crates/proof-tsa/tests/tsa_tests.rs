@@ -445,6 +445,123 @@ fn cms_x509_rsa_pkcs1v15_sha256_cryptographic_verification() {
     ));
 }
 
+fn p256_test_cert(sk: &p256::ecdsa::SigningKey) -> Vec<u8> {
+    let spki = SubjectPublicKeyInfoOwned {
+        algorithm: AlgorithmIdentifierOwned {
+            oid: OID_EC_PUBLIC_KEY,
+            parameters: Some(Any::encode_from(&OID_PRIME256V1).expect("curve")),
+        },
+        subject_public_key: BitString::from_bytes(
+            sk.verifying_key().to_encoded_point(false).as_bytes(),
+        )
+        .expect("pk"),
+    };
+    build_test_cert(spki, OID_ECDSA_SHA256)
+}
+
+#[test]
+fn cms_x509_multi_signer_info_succeeds_when_second_signer_matches() {
+    let untrusted_sk = p256::ecdsa::SigningKey::from_bytes(&[0x41u8; 32].into()).expect("k1");
+    let trusted_sk = p256::ecdsa::SigningKey::from_bytes(&[0x52u8; 32].into()).expect("k2");
+    let other_sk = p256::ecdsa::SigningKey::from_bytes(&[0x63u8; 32].into()).expect("k3");
+
+    let trusted_cert = p256_test_cert(&trusted_sk);
+    let other_cert = p256_test_cert(&other_sk);
+
+    let digest = DualDigest::from_bytes(b"dual-signed-eidas-token")
+        .sha256_bytes()
+        .expect("sha256");
+    let tst_bytes = build_timestamp_req(&digest, Some(77), false);
+    let tst_digest: [u8; 32] = Sha256::digest(&tst_bytes).into();
+
+    let mut ct_vals = SetOfVec::new();
+    ct_vals
+        .insert(Any::encode_from(&OID_TST_INFO).expect("oid"))
+        .expect("ins");
+    let mut md_vals = SetOfVec::new();
+    md_vals
+        .insert(Any::encode_from(&OctetString::new(tst_digest.to_vec()).expect("o")).expect("a"))
+        .expect("ins");
+    let mut signed_attrs = SetOfVec::new();
+    signed_attrs
+        .insert(Attribute {
+            oid: OID_CONTENT_TYPE,
+            values: ct_vals,
+        })
+        .expect("ins");
+    signed_attrs
+        .insert(Attribute {
+            oid: OID_MESSAGE_DIGEST,
+            values: md_vals,
+        })
+        .expect("ins");
+    let attrs_der = signed_attrs.to_der().expect("der");
+
+    let sig1: p256::ecdsa::DerSignature = untrusted_sk.sign(&attrs_der);
+    let sig2: p256::ecdsa::DerSignature = trusted_sk.sign(&attrs_der);
+
+    let digest_alg = AlgorithmIdentifierOwned {
+        oid: OID_SHA256,
+        parameters: None,
+    };
+    let mut digest_algs = DigestAlgorithmIdentifiers::new();
+    digest_algs.insert(digest_alg.clone()).expect("ins");
+
+    let make_si = |serial: u8, sig_bytes: Vec<u8>| SignerInfo {
+        version: CmsVersion::V1,
+        sid: SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
+            issuer: Name::default(),
+            serial_number: SerialNumber::from(serial),
+        }),
+        digest_alg: digest_alg.clone(),
+        signed_attrs: Some(signed_attrs.clone()),
+        signature_algorithm: AlgorithmIdentifierOwned {
+            oid: OID_ECDSA_SHA256,
+            parameters: None,
+        },
+        signature: OctetString::new(sig_bytes).expect("sig"),
+        unsigned_attrs: None,
+    };
+
+    let mut si_set = SetOfVec::new();
+    si_set
+        .insert(make_si(1, sig1.as_bytes().to_vec()))
+        .expect("ins si1");
+    si_set
+        .insert(make_si(2, sig2.as_bytes().to_vec()))
+        .expect("ins si2");
+
+    let signed_data = SignedData {
+        version: CmsVersion::V3,
+        digest_algorithms: digest_algs,
+        encap_content_info: EncapsulatedContentInfo {
+            econtent_type: OID_TST_INFO,
+            econtent: Some(
+                Any::encode_from(&OctetString::new(tst_bytes).expect("o")).expect("any"),
+            ),
+        },
+        certificates: None,
+        crls: None,
+        signer_infos: SignerInfos(si_set),
+    };
+    let ci = ContentInfo {
+        content_type: OID_SIGNED_DATA,
+        content: Any::encode_from(&signed_data).expect("sd"),
+    };
+    let resp_der = wrap_timestamp_resp(&ci.to_der().expect("ci"));
+
+    // Signer #1 fails, Signer #2 matches pinned cert -> MUST PASS
+    let verified =
+        verify_cms_timestamp_resp(&resp_der, &digest, &trusted_cert).expect("2nd signer passes");
+    assert_eq!(verified.key_algorithm, "ecdsa-p256");
+
+    // Neither signer matches other_cert -> MUST FAIL
+    assert!(matches!(
+        verify_cms_timestamp_resp(&resp_der, &digest, &other_cert),
+        Err(ProofError::InvalidSignature(_))
+    ));
+}
+
 #[test]
 #[ignore = "opt-in live network smoke test against public FreeTSA"]
 fn live_freetsa_smoke_test() {

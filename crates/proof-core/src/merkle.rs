@@ -225,6 +225,59 @@ impl MerkleTree {
         })
     }
 
+    /// Generates an RFC 6962 §2.1.2 / RFC 9162 consistency proof proving in `O(log n)`
+    /// that an earlier tree of `first_size` leaves is a strict append-only prefix of `self`.
+    ///
+    /// # Errors
+    /// Returns [`ProofError::InvalidMerkleProof`] if `first_size == 0` or `first_size > self.leaf_count()`.
+    pub fn prove_consistency(
+        &self,
+        first_size: usize,
+    ) -> Result<MerkleConsistencyProof, ProofError> {
+        if first_size == 0 || first_size > self.leaf_count {
+            return Err(ProofError::InvalidMerkleProof(format!(
+                "invalid consistency proof sizes: first={first_size}, second={}",
+                self.leaf_count
+            )));
+        }
+        let mut path = Vec::new();
+        if first_size < self.leaf_count {
+            self.collect_consistency(first_size, self.root_idx, self.leaf_count, true, &mut path);
+        }
+        Ok(MerkleConsistencyProof {
+            first_size,
+            second_size: self.leaf_count,
+            path,
+        })
+    }
+
+    fn collect_consistency(
+        &self,
+        m: usize,
+        node_idx: usize,
+        n: usize,
+        complete_subtree: bool,
+        path: &mut Vec<String>,
+    ) {
+        if m == n {
+            if !complete_subtree {
+                path.push(hex::encode(self.nodes[node_idx].hash));
+            }
+            return;
+        }
+        let k = largest_power_of_two_less_than(n);
+        let node = &self.nodes[node_idx];
+        let left_idx = node.left.unwrap_or(node_idx);
+        let right_idx = node.right.unwrap_or(node_idx);
+        if m <= k {
+            self.collect_consistency(m, left_idx, k, complete_subtree, path);
+            path.push(hex::encode(self.nodes[right_idx].hash));
+        } else {
+            self.collect_consistency(m - k, right_idx, n - k, false, path);
+            path.push(hex::encode(self.nodes[left_idx].hash));
+        }
+    }
+
     fn collect_proof(
         &self,
         node_idx: usize,
@@ -308,4 +361,93 @@ fn expected_proof_sides(mut index: usize, mut size: usize) -> Vec<ProofSide> {
     }
     sides_top_down.reverse();
     sides_top_down
+}
+
+/// Self-contained RFC 6962 §2.1.2 / RFC 9162 consistency proof proving that an earlier
+/// Merkle tree (`first_size`) is a strict append-only prefix of a newer tree (`second_size`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MerkleConsistencyProof {
+    /// Leaf count of the earlier tree (`1 <= first_size <= second_size`).
+    pub first_size: usize,
+    /// Leaf count of the newer tree.
+    pub second_size: usize,
+    /// Ordered hex-encoded 32-byte intermediate hashes produced by RFC 6962 `SUBPROOF`.
+    pub path: Vec<String>,
+}
+
+impl MerkleConsistencyProof {
+    /// Verifies offline that `first_root` (`first_size` leaves) is a strict append-only
+    /// prefix of `second_root` (`second_size` leaves).
+    ///
+    /// # Errors
+    /// Returns [`ProofError::InvalidMerkleProof`] or [`ProofError::InvalidHexLength`] on failure.
+    pub fn verify(&self, first_root: &[u8; 32], second_root: &[u8; 32]) -> Result<(), ProofError> {
+        if self.first_size == 0 || self.first_size > self.second_size {
+            return Err(ProofError::InvalidMerkleProof(format!(
+                "invalid consistency proof sizes: first={}, second={}",
+                self.first_size, self.second_size
+            )));
+        }
+
+        if self.first_size == self.second_size {
+            if !self.path.is_empty() || first_root != second_root {
+                return Err(ProofError::InvalidMerkleProof(
+                    "equal-size consistency proof must have empty path and identical roots"
+                        .to_owned(),
+                ));
+            }
+            return Ok(());
+        }
+
+        if self.path.is_empty() {
+            return Err(ProofError::InvalidMerkleProof(
+                "non-trivial consistency proof cannot have empty path".to_owned(),
+            ));
+        }
+
+        let mut hashes = Vec::with_capacity(self.path.len());
+        for hex_node in &self.path {
+            hashes.push(decode_hex_32(hex_node, "consistency.path")?);
+        }
+
+        let mut fn_idx = self.first_size - 1;
+        let mut sn_idx = self.second_size - 1;
+        while fn_idx & 1 == 1 {
+            fn_idx >>= 1;
+            sn_idx >>= 1;
+        }
+
+        let (mut fr, mut sr, start_idx) = if self.first_size.is_power_of_two() {
+            (*first_root, *first_root, 0usize)
+        } else {
+            (hashes[0], hashes[0], 1usize)
+        };
+
+        for c in &hashes[start_idx..] {
+            if sn_idx == 0 {
+                return Err(ProofError::InvalidMerkleProof(
+                    "consistency proof contains extra trailing nodes".to_owned(),
+                ));
+            }
+            if (fn_idx & 1 == 1) || (fn_idx == sn_idx) {
+                fr = hash_node(c, &fr);
+                sr = hash_node(c, &sr);
+                while fn_idx != 0 && (fn_idx & 1 == 0) {
+                    fn_idx >>= 1;
+                    sn_idx >>= 1;
+                }
+            } else {
+                sr = hash_node(&sr, c);
+            }
+            fn_idx >>= 1;
+            sn_idx >>= 1;
+        }
+
+        if sn_idx != 0 || &fr != first_root || &sr != second_root {
+            return Err(ProofError::InvalidMerkleProof(
+                "consistency proof failed to reconstruct both roots".to_owned(),
+            ));
+        }
+        Ok(())
+    }
 }

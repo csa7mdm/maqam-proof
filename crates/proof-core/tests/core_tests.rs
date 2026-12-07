@@ -317,3 +317,60 @@ fn batch_receipt_verification_accepts_valid_and_rejects_tampered_or_pqc() {
         Err(ProofError::InvalidSignature(_))
     ));
 }
+
+#[test]
+fn rfc6962_consistency_proofs_across_power_and_non_power_boundaries() {
+    let leaves: Vec<[u8; 4]> = (0..257u32).map(u32::to_be_bytes).collect();
+    let pairs = [
+        (1usize, 1usize),
+        (1, 7),
+        (2, 5),
+        (3, 8),
+        (4, 4),
+        (4, 9),
+        (7, 16),
+        (15, 33),
+        (100, 257),
+    ];
+
+    for (first_size, second_size) in pairs {
+        let first_tree = MerkleTree::from_leaves(&leaves[..first_size]).expect("first tree");
+        let second_tree = MerkleTree::from_leaves(&leaves[..second_size]).expect("second tree");
+        let proof = second_tree
+            .prove_consistency(first_size)
+            .expect("consistency proof");
+
+        proof
+            .verify(&first_tree.root(), &second_tree.root())
+            .expect("valid consistency proof must verify");
+
+        // Tampered first root must fail
+        let mut bad_first = first_tree.root();
+        bad_first[0] ^= 0xff;
+        assert!(matches!(
+            proof.verify(&bad_first, &second_tree.root()),
+            Err(ProofError::InvalidMerkleProof(_))
+        ));
+
+        // Tampered proof node (when non-empty) must fail
+        if !proof.path.is_empty() {
+            let mut bad_proof = proof.clone();
+            bad_proof.path[0] = "00".repeat(32);
+            assert!(matches!(
+                bad_proof.verify(&first_tree.root(), &second_tree.root()),
+                Err(ProofError::InvalidMerkleProof(_))
+            ));
+        }
+    }
+
+    // Invalid bounds rejected
+    let t = MerkleTree::from_leaves(&leaves[..8]).expect("tree");
+    assert!(matches!(
+        t.prove_consistency(0),
+        Err(ProofError::InvalidMerkleProof(_))
+    ));
+    assert!(matches!(
+        t.prove_consistency(9),
+        Err(ProofError::InvalidMerkleProof(_))
+    ));
+}

@@ -12,7 +12,9 @@ pub mod traits;
 
 pub use digest::{DigestHasher, DualDigest};
 pub use error::ProofError;
-pub use merkle::{hash_leaf, hash_node, MerkleProof, MerkleTree, ProofSide, ProofStep};
+pub use merkle::{
+    hash_leaf, hash_node, MerkleConsistencyProof, MerkleProof, MerkleTree, ProofSide, ProofStep,
+};
 #[cfg(feature = "batch")]
 pub use receipt::verify_receipts_batch;
 pub use receipt::{ProofReceipt, ReceiptDraft, SCHEMA_VERSION_V1};

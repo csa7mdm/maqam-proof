@@ -107,16 +107,46 @@ pub fn verify_cms_timestamp_resp(
     })?;
     let cert_sha256: [u8; 32] = Sha256::digest(trusted_tsa_cert_der).into();
 
-    // 3. Verify SignerInfo (require at least one valid signer matching the pinned cert)
-    let signer_info = signed_data.signer_infos.0.iter().next().ok_or_else(|| {
-        ProofError::InvalidSignature("CMS SignedData has no SignerInfo".to_owned())
-    })?;
+    // 3. Verify SignerInfos: iterate ALL entries (supports dual-signed eIDAS/ITIDA tokens)
+    if signed_data.signer_infos.0.is_empty() {
+        return Err(ProofError::InvalidSignature(
+            "CMS SignedData has no SignerInfo".to_owned(),
+        ));
+    }
 
+    let mut last_err: Option<ProofError> = None;
+    for signer_info in signed_data.signer_infos.0.iter() {
+        match verify_single_signer_info(signer_info, tst_bytes, &cert, &cert_sha256) {
+            Ok((digest_oid, key_algorithm)) => {
+                return Ok(VerifiedCmsTimestamp {
+                    pki_status,
+                    digest_alg_oid: digest_oid.to_string(),
+                    key_algorithm,
+                    cert_sha256_hex: hex::encode(cert_sha256),
+                });
+            }
+            Err(err) => {
+                last_err = Some(err);
+            }
+        }
+    }
+
+    Err(last_err.unwrap_or_else(|| {
+        ProofError::InvalidSignature("no CMS SignerInfo validated against pinned cert".to_owned())
+    }))
+}
+
+fn verify_single_signer_info(
+    signer_info: &cms::signed_data::SignerInfo,
+    tst_bytes: &[u8],
+    cert: &Certificate,
+    cert_sha256: &[u8; 32],
+) -> Result<(ObjectIdentifier, &'static str), ProofError> {
     let digest_oid = signer_info.digest_alg.oid;
     let tst_digest = hash_by_oid(digest_oid, tst_bytes)?;
 
     let signed_payload = if let Some(ref attrs) = signer_info.signed_attrs {
-        verify_signed_attrs(attrs, &tst_digest, &cert_sha256)?;
+        verify_signed_attrs(attrs, &tst_digest, cert_sha256)?;
         let encoded = attrs
             .to_der()
             .map_err(|e| ProofError::Provider(format!("failed to re-encode signedAttrs: {e}")))?;
@@ -131,14 +161,8 @@ pub fn verify_cms_timestamp_resp(
     };
 
     let sig_bytes = signer_info.signature.as_bytes();
-    let key_algorithm = verify_signature_with_cert(&cert, digest_oid, &signed_payload, sig_bytes)?;
-
-    Ok(VerifiedCmsTimestamp {
-        pki_status,
-        digest_alg_oid: digest_oid.to_string(),
-        key_algorithm,
-        cert_sha256_hex: hex::encode(cert_sha256),
-    })
+    let key_algorithm = verify_signature_with_cert(cert, digest_oid, &signed_payload, sig_bytes)?;
+    Ok((digest_oid, key_algorithm))
 }
 
 fn verify_signed_attrs(
