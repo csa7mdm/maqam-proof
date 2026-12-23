@@ -8,10 +8,13 @@
 [![WASM](https://img.shields.io/badge/WASM-wasm32--unknown--unknown-654ff0.svg)](crates/proof-wasm)
 [![Verify Harness](https://img.shields.io/badge/ops%2Fverify.mjs-8%2F8%20PASS-brightgreen.svg)](ops/verify.mjs)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/csa7mdm/maqam-proof/badge)](https://scorecard.dev/viewer/?uri=github.com/csa7mdm/maqam-proof)
+[![GitHub stars](https://img.shields.io/github/stars/csa7mdm/maqam-proof.svg)](https://github.com/csa7mdm/maqam-proof/stargazers)
 
 **Maqam Proof (وثيقة)** is a zero-knowledge, white-label **Proof-of-Creation, Cryptographic Timestamping & Click-Wrap NDA Engine** written in pure **Rust + WebAssembly**. It generates self-contained `.mproof.json` receipts and printable bilingual **AR/EN** legal evidence certificates that stay verifiable **offline forever** — even if our servers disappear.
 
 Built by **[Maqam Lab](https://maqam.dev)** · First consumer: **[Warsha (`warsha.maqam.dev`)](https://warsha.maqam.dev)** · Designed for `$0` hosting and enterprise/bank compliance (**Egypt Law 15/2004 ITIDA**, **EU eIDAS**, **Egypt Law 151/2020 Zero-PII**).
+
+> **Evaluating offline proof-of-creation or RFC 3161 receipts?** If the zero-upload WASM verifier or benchmarks proved useful, a [GitHub star](https://github.com/csa7mdm/maqam-proof/stargazers) helps others find it (and [open an issue](https://github.com/csa7mdm/maqam-proof/issues/new) for any compliance or TSA edge case).
 
 ---
 
