@@ -1,7 +1,7 @@
 {
   "name": "maqam-proof",
-  "version": "0.1.0",
-  "description": "Zero-knowledge, white-label Proof-of-Creation & Click-Wrap NDA SDK for browsers and Node.js (Warsha & enterprise apps)",
+  "version": "0.1.1",
+  "description": "Zero-upload SDK for Maqam Proof: receipts that show exact content existed by a given time, with pinned issuer keys",
   "type": "module",
   "main": "./src/index.mjs",
   "types": "./src/index.d.ts",

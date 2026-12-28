@@ -1,5 +1,5 @@
 /**
- * @maqam/proof — Zero-Knowledge Proof-of-Creation & Click-Wrap NDA SDK
+ * maqam-proof — zero-upload content-existence receipts SDK
  *
  * Raw file bytes NEVER leave the user's device; only cryptographic digests
  * and salted party hashes are transmitted to `proof-server`.
@@ -68,7 +68,7 @@ async function hashWithWasm(wasm, input) {
 }
 
 /**
- * Creates a zero-knowledge `@maqam/proof` client for Warsha and enterprise web apps.
+ * Creates a zero-upload `maqam-proof` client for web apps.
  */
 export function createMaqamProof(config) {
   if (!config || !config.baseUrl) {

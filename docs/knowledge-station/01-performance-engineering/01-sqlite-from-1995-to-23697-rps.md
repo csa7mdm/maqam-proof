@@ -11,7 +11,7 @@ tags:
   - sha256
   - merkle-tree
   - ed25519
-reproduce_cmd: "cargo run --release --example shark_tank -p proof-server && cargo run --release --example bench_suite -p proof-core"
+reproduce_cmd: "cargo run --release --example shark_tank -p proof-server && cargo run --release --example bench_suite -p maqam-proof-core"
 ---
 
 # From 1,995 to 23,697 RPS on $0 SQLite WAL
@@ -47,7 +47,7 @@ However, every `POST /v1/stamps` still opened and committed its own SQLite write
 
 ## 2. Cryptographic & Merkle Engine Throughput (`proof-core`)
 
-Reproducing via `cargo run --release --example bench_suite -p proof-core` (Windows 11 x64, 6 physical / 12 logical cores, `rustc 1.100.1`):
+Reproducing via `cargo run --release --example bench_suite -p maqam-proof-core` (Windows 11 x64, 6 physical / 12 logical cores, `rustc 1.100.1`):
 
 | Operation | Single-Thread (1T) | Multi-Core (12T) | Notes |
 |---|---:|---:|---|

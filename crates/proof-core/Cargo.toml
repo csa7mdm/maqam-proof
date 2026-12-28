@@ -1,6 +1,6 @@
 [package]
 name = "maqam-proof-core"
-description = "Zero-knowledge cryptographic digest, RFC 6962 Merkle tree, crypto-agile signer traits, and LTV ProofReceipt v1 engine for Maqam Proof"
+description = "Dual digest, RFC 6962 Merkle tree, Ed25519 receipts and pinned issuer keys for Maqam Proof"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

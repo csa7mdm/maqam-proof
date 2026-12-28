@@ -2,7 +2,7 @@
 
 //! Deterministic release-mode single-thread & multi-core benchmark suite for `proof-core`.
 //!
-//! Run with: `cargo run --release --example bench_suite -p proof-core`
+//! Run with: `cargo run --release --example bench_suite -p maqam-proof-core`
 
 use std::hint::black_box;
 use std::sync::Arc;

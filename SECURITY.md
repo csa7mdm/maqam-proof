@@ -17,7 +17,7 @@ We aim to acknowledge reports within **48 hours** and provide a fix or mitigatio
 1. **Memory Safety:** `#![forbid(unsafe_code)]` is enforced across the entire Cargo workspace.
 2. **Audited Primitives Only:** Zero custom cryptography. All primitives come from audited RustCrypto crates (`sha2`, `blake3`, `ed25519-dalek` with `zeroize` & `verify_strict` / `vk.is_weak()`, `cms`, `x509-cert`, `rsa`, `p256`, `hmac`, `subtle`).
 3. **Zero-Knowledge & Zero-PII by Design:**
-   - Raw artifacts never leave client devices (`mproof` CLI, `proof-wasm`, `@maqam/proof`).
+   - Raw artifacts never leave client devices (`mproof` CLI, `proof-wasm`, `maqam-proof`).
    - Party identifiers in `proof-nda` are salted `SHA-256` hashes (`hash_party_id`).
    - API keys are stored as `SHA-256` hashes and verified with `subtle::ConstantTimeEq`.
    - HTTP responses use strictly allowlisted DTOs.

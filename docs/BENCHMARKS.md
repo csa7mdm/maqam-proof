@@ -7,7 +7,7 @@
 
 ## 1. Cryptographic & Core Throughput — Single-Thread vs Multi-Core (`proof-core`)
 
-Reproduce: `cargo run --release --example bench_suite -p proof-core`
+Reproduce: `cargo run --release --example bench_suite -p maqam-proof-core`
 
 | Benchmark | Single-Thread (1T) | Multi-Core (12T) | Enterprise Comparison |
 |---|---:|---:|---|

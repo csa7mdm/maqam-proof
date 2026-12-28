@@ -874,7 +874,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "maqam-proof-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "ed25519-dalek",
@@ -1083,7 +1083,7 @@ dependencies = [
 
 [[package]]
 name = "proof-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "hex",
@@ -1097,7 +1097,7 @@ dependencies = [
 
 [[package]]
 name = "proof-nda"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "maqam-proof-core",
@@ -1108,7 +1108,7 @@ dependencies = [
 
 [[package]]
 name = "proof-ots"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hex",
  "maqam-proof-core",
@@ -1118,7 +1118,7 @@ dependencies = [
 
 [[package]]
 name = "proof-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "hex",
@@ -1140,7 +1140,7 @@ dependencies = [
 
 [[package]]
 name = "proof-tsa"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cms",
  "der",
@@ -1156,7 +1156,7 @@ dependencies = [
 
 [[package]]
 name = "proof-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "maqam-proof-core",
  "proof-nda",
