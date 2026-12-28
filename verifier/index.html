@@ -193,8 +193,8 @@
       keyForged: 'لا (مفتاح مزوّر: key_id لا يطابق المفتاح المثبّت)',
       anchorSigned: 'موقّع (signed)',
       anchorWaiting: 'بانتظار التثبيت العام (حتى ساعة)',
-      anchorPending: 'معلّق في التقويم (calendar pending — غير مؤكد بعد)',
-      anchorConfirmed: 'مؤكد في بيتكوين (confirmed in Bitcoin)',
+      anchorNotChecked: 'غير مفحوص (not checked)',
+      anchorBtcUnchecked: 'إثبات بيتكوين موجود، غير مفحوص (Bitcoin attestation present, not checked)',
       tsaNone: 'لا يوجد',
       tsaUnchecked: 'غير مفحوص بشهادة (not certificate-checked)',
       scopeText: 'يثبت وجود هذا المحتوى بعينه قبل وقت محدد، ولا يثبت هوية من أنشأه أو ملكيته.',
@@ -243,8 +243,8 @@
       keyForged: 'No (FORGED key_id: public key mismatch)',
       anchorSigned: 'signed',
       anchorWaiting: 'waiting for public anchor (up to 1 hour)',
-      anchorPending: 'calendar pending (not yet confirmed)',
-      anchorConfirmed: 'confirmed in Bitcoin',
+      anchorNotChecked: 'not checked',
+      anchorBtcUnchecked: 'Bitcoin attestation present, not checked',
       tsaNone: 'none',
       tsaUnchecked: 'not certificate-checked',
       scopeText: 'Proves this exact content existed by a given time. It does not prove who created it or who owns it.',
@@ -499,14 +499,15 @@
   function deriveHonestAnchorState(receipt, s) {
     const anchors = Array.isArray(receipt.anchors) ? receipt.anchors : [];
     if (anchors.length > 0) {
-      // Only treat as Bitcoin-confirmed if raw OTS proof bytes carry header magic + Bitcoin attestation tag
+      // Offline browser verifier does not verify the .ots op-chain against receipt.merkle.root
+      // or check an independent Bitcoin block header; NEVER report "confirmed in Bitcoin".
       const btcTag = '000588960d73d71901';
       const otsMagic = '004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e89294';
-      const hasBtc = anchors.some((a) => {
+      const hasBtcTag = anchors.some((a) => {
         const hex = String(a && a.proof_hex ? a.proof_hex : '').toLowerCase();
         return hex.startsWith(otsMagic) && hex.includes(btcTag);
       });
-      return hasBtc ? s.anchorConfirmed : s.anchorPending;
+      return hasBtcTag ? s.anchorBtcUnchecked : s.anchorNotChecked;
     }
     if (!receipt.merkle) {
       return s.anchorWaiting;

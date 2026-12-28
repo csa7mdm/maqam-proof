@@ -32,5 +32,6 @@ We aim to acknowledge reports within **48 hours** and provide a fix or mitigatio
 
 ## Explicit Phase 1 Trust Boundaries
 
-- `verify_timestamp_resp` (without a pinned certificate) validates DER structure, `PKIStatus`, and `MessageImprint` only; production/legal deployments MUST call `verify_cms_timestamp_resp` / `verify_timestamp_token_with_cert` with a pinned TSA X.509 certificate.
-- `proof-ots` verifies `.ots` operation chains and attestation tags offline; full Bitcoin block-header SPV verification is scheduled for Phase 2.
+- `verify_timestamp_resp` (without a pinned certificate) validates DER structure, `PKIStatus`, and `MessageImprint` only; stateless verification labels such timestamps `"not certificate-checked"`. Production/legal deployments MUST call `verify_cms_timestamp_resp` / `verify_timestamp_token_with_cert` with a pinned TSA X.509 certificate.
+- `proof-ots` verifies `.ots` operation chains and attestation tags offline; without comparing the commitment against an independent Bitcoin block header Merkle root, Bitcoin attestations are reported as `"Bitcoin attestation present, not checked"` (never `"confirmed in Bitcoin"`). Full independent block-header verification is scheduled for Phase 2.
+- **NDA receipts (`verify_nda_receipt_json` / `NdaReceipt::verify_offline`) do NOT yet have issuer key pinning.** They verify self-contained signature integrity only and **MUST NOT** be presented as issued by Maqam until NDA key pinning is implemented.

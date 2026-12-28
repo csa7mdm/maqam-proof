@@ -15,7 +15,7 @@ pub mod writer;
 use std::sync::Arc;
 
 use axum::Router;
-use proof_core::{AnchorProvider, Ed25519Signer, Signer, TimestampAuthority};
+use proof_core::{AnchorProvider, Ed25519Signer, Signer, TimestampAuthority, TrustedKeyRing};
 use zeroize::Zeroize;
 
 use crate::auth::RateLimiter;
@@ -52,7 +52,15 @@ pub fn load_server_signer_from_seed(
     bytes.zeroize();
     let mut seed =
         seed_result.map_err(|_| "MPROOF_SIGNING_KEY_HEX must decode to 32 bytes".to_owned())?;
-    Ok(Ed25519Signer::from_seed_bytes(key_id, &mut seed))
+    let signer = Ed25519Signer::from_seed_bytes(key_id, &mut seed);
+    let official_ring = TrustedKeyRing::official_maqam();
+    if official_ring.matches_official(signer.key_id(), &signer.public_key_hex()) == Some(false) {
+        return Err(format!(
+            "refusing to start: MPROOF_KEY_ID '{}' is a pinned official Maqam key_id but the configured signing key does not match its pinned public key",
+            signer.key_id()
+        ));
+    }
+    Ok(signer)
 }
 
 /// Shared application state injected into Axum handlers.

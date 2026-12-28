@@ -56,6 +56,7 @@ export type AnchorState =
   | 'signed'
   | 'waiting for public anchor'
   | 'calendar pending'
+  | 'Bitcoin attestation present, not checked'
   | 'confirmed in Bitcoin';
 
 export type TimestampStatus =

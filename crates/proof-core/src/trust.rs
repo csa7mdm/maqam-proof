@@ -58,7 +58,10 @@ pub enum AnchorState {
     /// Submitted to an `OpenTimestamps` calendar; awaiting Bitcoin block confirmation.
     #[serde(rename = "calendar pending")]
     CalendarPending,
-    /// Confirmed in a Bitcoin block attestation.
+    /// Bitcoin attestation tag present in `.ots` proof, but block header Merkle root was not independently checked.
+    #[serde(rename = "Bitcoin attestation present, not checked")]
+    BitcoinAttestationNotChecked,
+    /// Confirmed against an independent Bitcoin block header Merkle root.
     #[serde(rename = "confirmed in Bitcoin")]
     ConfirmedInBitcoin,
 }
@@ -71,6 +74,7 @@ impl AnchorState {
             Self::Signed => "signed",
             Self::WaitingForPublicAnchor => "waiting for public anchor",
             Self::CalendarPending => "calendar pending",
+            Self::BitcoinAttestationNotChecked => "Bitcoin attestation present, not checked",
             Self::ConfirmedInBitcoin => "confirmed in Bitcoin",
         }
     }
@@ -177,6 +181,25 @@ impl TrustedKeyRing {
         Ok(ring)
     }
 
+    /// Returns `true` if `key_id` is pinned as an official Maqam key ID.
+    #[must_use]
+    pub fn is_official_key_id(&self, key_id: &str) -> bool {
+        self.official.contains_key(key_id)
+    }
+
+    /// Checks whether `(key_id, public_key_hex)` matches a pinned official Maqam key.
+    ///
+    /// Returns `Some(true)` on exact match, `Some(false)` if `key_id` is an official ID
+    /// with a mismatched public key, or `None` if `key_id` is not an official Maqam ID.
+    #[must_use]
+    pub fn matches_official(&self, key_id: &str, public_key_hex: &str) -> Option<bool> {
+        let pinned = self.official.get(key_id)?;
+        let Ok(candidate) = decode_hex_32(public_key_hex, "public_key_hex") else {
+            return Some(false);
+        };
+        Some(constant_time_eq_32(pinned, &candidate))
+    }
+
     /// Checks a [`SignatureBundle`] against pinned official and custom keys.
     #[must_use]
     pub fn check_signature(&self, sig: &SignatureBundle) -> KeyTrust {
@@ -241,7 +264,7 @@ impl ProofReceipt {
         expected_digest: Option<&DualDigest>,
         ring: &TrustedKeyRing,
     ) -> TrustReport {
-        let anchor_state = derive_anchor_state(self, false);
+        let anchor_state = derive_anchor_state(self, false, false);
         let timestamp_status = if self.timestamps.is_empty() {
             TimestampStatus::None
         } else {
@@ -292,12 +315,22 @@ impl ProofReceipt {
     }
 }
 
-/// Derives the honest anchor lifecycle state from a receipt and whether an OTS
-/// Bitcoin block attestation was actually verified (never trusting unverified JSON labels alone).
+/// Derives the honest anchor lifecycle state from a receipt.
+///
+/// `ConfirmedInBitcoin` is ONLY returned when `verified_bitcoin_header == true` (commitment
+/// compared against an independent Bitcoin block header Merkle root). An `.ots` Bitcoin tag
+/// without an independent block header check returns `BitcoinAttestationNotChecked`.
 #[must_use]
-pub fn derive_anchor_state(receipt: &ProofReceipt, verified_bitcoin_anchor: bool) -> AnchorState {
-    if verified_bitcoin_anchor {
+pub fn derive_anchor_state(
+    receipt: &ProofReceipt,
+    has_bitcoin_attestation_unchecked: bool,
+    verified_bitcoin_header: bool,
+) -> AnchorState {
+    if verified_bitcoin_header {
         return AnchorState::ConfirmedInBitcoin;
+    }
+    if has_bitcoin_attestation_unchecked {
+        return AnchorState::BitcoinAttestationNotChecked;
     }
     if !receipt.anchors.is_empty() {
         return AnchorState::CalendarPending;

@@ -7,10 +7,10 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use proof_core::{
-    AnchorState, DualDigest, Ed25519Signer, KeyTrust, ProofReceipt, ReceiptDraft, Signer,
-    TimestampStatus, CLAIM_SCOPE,
+    AnchorReceipt, AnchorState, DualDigest, Ed25519Signer, KeyTrust, MerkleTree, ProofReceipt,
+    ReceiptDraft, Signer, TimestampStatus, CLAIM_SCOPE,
 };
-use proof_ots::MockOtsProvider;
+use proof_ots::{wrap_ots_file, MockOtsProvider, ATTESTATION_BITCOIN, TAG_ATTESTATION};
 use proof_server::auth::{hash_bearer_token, RateLimiter};
 use proof_server::batcher::flush_pending_batches;
 use proof_server::metrics::MetricsRegistry;
@@ -267,7 +267,8 @@ async fn genuine_receipt_honest_states_and_persists_across_server_restart() {
     assert_eq!(st, StatusCode::CREATED);
     let stamped: StampResponseDto = serde_json::from_slice(&bytes).expect("stamp dto");
 
-    // Pre-batch honest state: waiting for public anchor + TSA not certificate-checked
+    // Pre-batch honest state: waiting for public anchor + TSA not certificate-checked.
+    // Self-hosted key_id ("maqam-server-v1") is NOT in OFFICIAL_MAQAM_KEYS -> issued_by_maqam=false, issued_by_trusted_key=true.
     let (vst1, vbytes1) = post_json(
         &app1,
         "/v1/verify",
@@ -279,8 +280,12 @@ async fn genuine_receipt_honest_states_and_persists_across_server_restart() {
     let v1: VerifyResponseDto = serde_json::from_slice(&vbytes1).expect("v1");
     assert!(v1.valid);
     assert!(v1.intact);
-    assert!(v1.issued_by_maqam);
-    assert_eq!(v1.key_trust, KeyTrust::OfficialMatch);
+    assert!(
+        !v1.issued_by_maqam,
+        "self-hosted server key must not set issued_by_maqam"
+    );
+    assert!(v1.issued_by_trusted_key);
+    assert_eq!(v1.key_trust, KeyTrust::TrustedCustomMatch);
     assert_eq!(v1.anchor_state, AnchorState::WaitingForPublicAnchor);
     assert_eq!(v1.timestamp_status, TimestampStatus::NotCertificateChecked);
 
@@ -323,7 +328,8 @@ async fn genuine_receipt_honest_states_and_persists_across_server_restart() {
     let v2: VerifyResponseDto = serde_json::from_slice(&vbytes2).expect("v2");
     assert!(v2.valid, "receipt must still verify after server restart");
     assert!(v2.intact);
-    assert!(v2.issued_by_maqam);
+    assert!(!v2.issued_by_maqam);
+    assert!(v2.issued_by_trusted_key);
     assert_eq!(v2.anchor_state, AnchorState::CalendarPending);
     assert_eq!(v2.timestamp_status, TimestampStatus::NotCertificateChecked);
 
@@ -332,8 +338,69 @@ async fn genuine_receipt_honest_states_and_persists_across_server_restart() {
     let _ = std::fs::remove_file(&db_path);
 }
 
+#[tokio::test]
+async fn invented_bitcoin_attestation_is_never_reported_as_confirmed() {
+    let store = Arc::new(SqliteStore::open_in_memory().expect("mem sqlite"));
+    let server_signer: Arc<dyn Signer> = Arc::new(
+        load_server_signer_from_seed("some-bank-v1".to_owned(), Some(FIXED_SEED_HEX.to_owned()))
+            .expect("self-hosted bank key"),
+    );
+    let app = build_router(build_state(store, Arc::clone(&server_signer)));
+
+    let d1 = DualDigest::from_bytes(b"invented-btc-block-1-attack");
+    let leaf = d1.canonical_leaf_bytes().expect("leaf");
+    let tree = MerkleTree::from_leaves(&[leaf]).expect("tree");
+    let merkle = tree.prove(0).expect("proof");
+    let root_bytes = tree.root();
+
+    // Invent an .ots proof with ATTESTATION_BITCOIN + made-up block height 1
+    let mut fake_att = Vec::new();
+    fake_att.push(TAG_ATTESTATION);
+    fake_att.extend_from_slice(&ATTESTATION_BITCOIN);
+    fake_att.push(0x01); // payload_len = 1
+    fake_att.push(0x01); // block height = 1
+    let ots_bytes = wrap_ots_file(&root_bytes, &fake_att);
+
+    let receipt = ProofReceipt::issue(
+        ReceiptDraft {
+            receipt_id: "rcpt_fake_btc_1".to_owned(),
+            created_at_unix: 1_765_040_000,
+            digest: d1,
+            merkle: Some(merkle),
+            anchors: vec![AnchorReceipt {
+                provider: "opentimestamps".to_owned(),
+                merkle_root_hex: hex::encode(root_bytes),
+                proof_hex: hex::encode(&ots_bytes),
+                external_ref: "btc:height:1".to_owned(),
+                anchored_at_unix: 1_765_040_000,
+            }],
+            timestamps: Vec::new(),
+            provenance: Vec::new(),
+        },
+        server_signer.as_ref(),
+    )
+    .expect("issues receipt");
+
+    let (st, bytes) = post_json(&app, "/v1/verify", None, &json!({ "receipt": receipt })).await;
+    assert_eq!(st, StatusCode::OK);
+    let v: VerifyResponseDto = serde_json::from_slice(&bytes).expect("verify dto");
+    assert!(v.valid);
+    assert!(v.intact);
+    assert!(
+        !v.issued_by_maqam,
+        "some-bank-v1 must never claim issued_by_maqam"
+    );
+    assert!(v.issued_by_trusted_key);
+    assert_eq!(v.key_trust, KeyTrust::TrustedCustomMatch);
+    assert_eq!(v.anchor_state, AnchorState::BitcoinAttestationNotChecked);
+    assert_eq!(
+        v.anchor_state.as_str(),
+        "Bitcoin attestation present, not checked"
+    );
+}
+
 #[test]
-fn server_refuses_to_start_without_signing_key_and_never_prints_key() {
+fn server_refuses_to_start_without_signing_key_or_with_wrong_official_key() {
     let missing = load_server_signer_from_seed("maqam-server-v1".to_owned(), None);
     assert!(missing.is_err(), "server must refuse to start without key");
 
@@ -347,5 +414,16 @@ fn server_refuses_to_start_without_signing_key_and_never_prints_key() {
     assert!(
         !err.contains(secret_bad),
         "startup error must never echo secret key material"
+    );
+
+    // Official key_id with wrong signing key MUST refuse to start
+    let wrong_official = load_server_signer_from_seed(
+        "maqam-cloud-prod-v1".to_owned(),
+        Some(FIXED_SEED_HEX.to_owned()),
+    );
+    let official_err = wrong_official.expect_err("official key_id with wrong key must fail");
+    assert!(
+        !official_err.contains(FIXED_SEED_HEX),
+        "error must never echo signing key hex"
     );
 }

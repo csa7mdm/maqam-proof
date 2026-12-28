@@ -252,7 +252,11 @@ async fn post_verify(
 ) -> Json<VerifyResponseDto> {
     let t0 = Instant::now();
     let mut ring = TrustedKeyRing::official_maqam();
-    let _ = ring.add_official(state.signer.key_id(), &state.signer.public_key_hex());
+    // Self-hosted server keys outside OFFICIAL_MAQAM_KEYS are added ONLY as custom trusted keys,
+    // never as official Maqam keys (so issued_by_maqam stays false for self-hosted servers).
+    if !ring.is_official_key_id(state.signer.key_id()) {
+        let _ = ring.add_custom(state.signer.key_id(), &state.signer.public_key_hex());
+    }
     if let Some(custom_keys) = req.trusted_keys {
         for (kid, pk_hex) in custom_keys {
             if let Err(err) = ring.add_custom(kid, &pk_hex) {
@@ -263,7 +267,7 @@ async fn post_verify(
                     issued_by_maqam: false,
                     issued_by_trusted_key: false,
                     key_trust: KeyTrust::KeyIdForged,
-                    anchor_state: derive_anchor_state(&req.receipt, false),
+                    anchor_state: derive_anchor_state(&req.receipt, false, false),
                     timestamp_status: if req.receipt.timestamps.is_empty() {
                         TimestampStatus::None
                     } else {
@@ -392,7 +396,7 @@ fn verify_evidence_attachments(
         TimestampStatus::NotCertificateChecked
     };
 
-    let mut verified_bitcoin_anchor = false;
+    let mut has_bitcoin_attestation_unchecked = false;
     if let Some(ref merkle) = receipt.merkle {
         let root_bytes: [u8; 32] = hex::decode(&merkle.root)
             .map_err(|_| ProofError::InvalidHexLength {
@@ -408,12 +412,13 @@ fn verify_evidence_attachments(
             if anchor.provider.starts_with("opentimestamps") {
                 let verified = verify_ots_anchor(&root_bytes, anchor)?;
                 if verified.attestation_kind == "bitcoin-block-header" {
-                    verified_bitcoin_anchor = true;
+                    // Tag present in .ots proof, but block header Merkle root is not independently checked here.
+                    has_bitcoin_attestation_unchecked = true;
                 }
             }
         }
     }
-    report.anchor_state = derive_anchor_state(receipt, verified_bitcoin_anchor);
+    report.anchor_state = derive_anchor_state(receipt, has_bitcoin_attestation_unchecked, false);
     Ok(())
 }
 

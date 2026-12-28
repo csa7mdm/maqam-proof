@@ -149,8 +149,10 @@ test('canonicalizeNdaText normalizes CRLF and trailing spaces identically to Rus
 
 test('verifier/index.html embedded BLAKE3 matches official BLAKE3 test vectors (empty, abc, 2048B)', async () => {
   const { readFileSync } = await import('node:fs');
-  const { resolve } = await import('node:path');
-  const html = readFileSync(resolve(process.cwd(), 'verifier/index.html'), 'utf8');
+  const { dirname, resolve } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+  const html = readFileSync(resolve(repoRoot, 'verifier/index.html'), 'utf8');
   const match = html.match(/\/\* BLAKE3_START \*\/([\s\S]*?)\/\* BLAKE3_END \*\//);
   assert.ok(match, 'BLAKE3 block must exist in verifier/index.html');
   const fn = new Function(
@@ -176,6 +178,16 @@ test('verifier/index.html embedded BLAKE3 matches official BLAKE3 test vectors (
   );
   assert.equal(html.includes('OFFICIAL_MAQAM_KEYS'), true, 'verifier/index.html must pin official Maqam keys');
   assert.equal(html.includes('not certificate-checked'), true, 'verifier/index.html must label unchecked TSA');
+  assert.equal(
+    html.includes('Bitcoin attestation present, not checked'),
+    true,
+    'verifier/index.html must label unchecked Bitcoin attestations honestly',
+  );
+  assert.equal(
+    html.includes("anchorConfirmed: 'confirmed in Bitcoin'"),
+    false,
+    'verifier/index.html must never report confirmed in Bitcoin without independent header verification',
+  );
   assert.equal(
     html.includes('does not prove who created it or who owns it'),
     true,
