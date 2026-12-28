@@ -17,5 +17,17 @@
   "engines": {
     "node": ">=20.0.0"
   },
+  "files": [
+    "src/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/csa7mdm/maqam-proof.git",
+    "directory": "sdk/ts"
+  },
+  "homepage": "https://csa7mdm.github.io/maqam-proof/",
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "Apache-2.0"
 }

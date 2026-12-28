@@ -1,21 +1,21 @@
 # HANDOFF — Maqam Proof (وثيقة)
 
 ## Goal
-Build **Maqam Proof (`maqam-proof`)** — an AAA White-Label Proof-of-Creation, Cryptographic Timestamping & Legal Evidence Engine in **Rust + WASM**, designed for `$0` hosting, Warsha (`warsha.maqam.dev`) integration, and enterprise adoption (Egypt ITIDA Law 15/2004, eIDAS, C2PA, Click-Wrap NDA).
+AAA White-Label Proof-of-Creation, RFC 3161/OpenTimestamps & Click-Wrap NDA Engine in **Rust + WASM** (`#![forbid(unsafe_code)]`, `$0/mo` capable, Warsha & Enterprise ITIDA/eIDAS ready).
 
-## Done (M0–M10 — Launch & Knowledge-Station Ready)
-- **7 Rust Crates + Zero-Dep TS SDK + Offline Verifier:** `proof-core`, `proof-nda`, `proof-tsa` (full RFC 3161 CMS `SignedData` + X.509 `CAdES`), `proof-ots`, `proof-cli`, `proof-server` (Axum + Group-Commit `SQLite` WAL + `prev_batch_root` chain + `AdminAuth` `/metrics` + HMAC webhooks), `proof-wasm`, `sdk/ts` (`@maqam/proof`), `verifier/index.html` (AR/EN Dual `SHA-256 + BLAKE3`).
-- **All Super-Standard Targets Beaten (`docs/BENCHMARKS.md`):**
-  - **1,020,365** dual hashes/s (`1.235 GB/s`) · **190,138** batch verifies/s (`verify_batch` + `vk.is_weak()`).
-  - **23,697 RPS** (`0.08 s` for 2,000 concurrent disk-`SQLite` stamps, `0` errors, **+11.88×**) · **11.88 MB** live idle RAM.
-  - **93.6 KB gzip** `proof_wasm.wasm` (`250.7 KB` raw, **-53.4% gzip** via Cargo feature split, beating `< 120 KB` without `wasm-opt`).
-- **Pre-Launch & Content Hub (M9–M10):** Unified **Apache-2.0**, Top-100 `README.md`, `SECURITY.md`, `.github/workflows/ci.yml`, `shark_tank.rs`, live Ollama `huihui_ai/qwen3-abliterated:4b` red-team (`41.4 tok/s`), `docs/social/CAMPAIGN-PACK-PHASE1.md`, and **Maqam Knowledge Sharing Station** (`docs/knowledge-station/INDEX.md` + 4 cross-referenced deep-dive articles).
-- **Verify:** `node ops/verify.mjs` **8/8 PASS** (34 Rust tests + 4 SDK/BLAKE3 tests, 0 clippy warnings).
+## Verified State (2026-12-28 — `main` + `v0.1.0` LIVE)
+- **Core & Benchmarks (M0–M13):** 7 Rust crates + `@maqam/proof` TS SDK + offline AR/EN verifier (`https://csa7mdm.github.io/maqam-proof/`).
+  - `$0/mo` GCP `e2-micro`: **6,916 RPS** (`0` err, 46× IOPS) · Local 12T: **23,697 RPS**, **11.88 MB** idle RAM · GCP `c3-highcpu-22`: **55,944 RPS**, **7.81M** dual hashes/s (**14.38 GB/s**), **2.60 ms** 10k Merkle, **344k/s** batch verify.
+  - WASM: **92.4 KB gzip** (`212.4 KB` raw via `wasm-opt -Oz`), RFC 6962 Consistency Proofs, Multi-`SignerInfo` CMS/X.509 (`CAdES`).
+  - CI & `CodeQL (Rust SAST)` green; `v0.1.0` released (`2026-12-09`); green Dependabot PRs `#25-#27` merged.
+- **Launch & Dedup State (`GLOBAL-PUBLISH-CALENDAR.json`):**
+  - Already published: `MP-003-MED-P2` on Dev.to (`2026-12-27`), `MP-004-PH` Product Hunt (`2026-12-28`), `FB-W52-MP-AR` (`2026-12-30`).
+  - Overdue `MP-001-*` wave (`HN`, `ARTICLE`, `REDDIT-RUST`, `X`, `LI`, `TH-05-MP`) rescheduled cleanly to `2027-01-04/05` (`preflight ok: true`, respects 168h HN gap after `RATTLE-HN` Dec 28).
 
-## Next
-1. Push to public GitHub (`maqam-lab/maqam-proof`) so `.github/workflows/ci.yml` produces public Linux verification & benchmark logs.
-2. Run live `$0` cloud benchmark on GCP Always Free (`mizan-cloud-prod` `e2-micro`) to fill `[FINAL_CLOUD_BENCH_SLOT]` in `docs/social/CAMPAIGN-PACK-PHASE1.md`.
-3. Plug `@maqam/proof` + `proof-wasm` (`93.6 KB gzip`) into **Warsha (`warsha.maqam.dev`)**.
+## Remaining Lanes (Verified Not Done Yet)
+- `PKG-PUBLISH` | blocked-on-auth/name | `npm login` needed for `@maqam/proof` (`404`); `proof-core` taken on crates.io -> rename to `maqam-proof-core` (`404`, `~/.cargo/credentials.toml` ready) | pending Founder decision
+- `LIVE-SANDBOX` | done | `maqam-proof.service` live at `https://proof.35-209-222-203.sslip.io/health` on `$0/mo` `e2-micro` (`7.05 MB` Linux `VmRSS`, `MemoryMax=64M`, OTS `calendar` + `freetsa`, persistent `/var/lib/maqam-proof/proof.sqlite`) | verified 2026-12-28
+- `WARSHA-WIRE` | ready | Wire `@maqam/proof` + `proof-wasm` into `E:\workspace\Mizan Demo` (`warsha.maqam.dev`) | pending
 
 ## Verify Command
 `node ops/verify.mjs`
