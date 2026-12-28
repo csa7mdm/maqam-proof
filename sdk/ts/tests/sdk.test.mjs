@@ -174,4 +174,11 @@ test('verifier/index.html embedded BLAKE3 matches official BLAKE3 test vectors (
     fn(vec2048),
     'e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a',
   );
+  assert.equal(html.includes('OFFICIAL_MAQAM_KEYS'), true, 'verifier/index.html must pin official Maqam keys');
+  assert.equal(html.includes('not certificate-checked'), true, 'verifier/index.html must label unchecked TSA');
+  assert.equal(
+    html.includes('does not prove who created it or who owns it'),
+    true,
+    'verifier/index.html must state honest claim scope',
+  );
 });

@@ -7,16 +7,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use proof_core::{AnchorProvider, Ed25519Signer};
+use proof_core::AnchorProvider;
 use proof_ots::{MockOtsProvider, OtsCalendarClient};
 use proof_server::auth::{hash_bearer_token, RateLimiter};
 use proof_server::batcher::flush_pending_batches;
 use proof_server::metrics::MetricsRegistry;
 use proof_server::store::{ProofStore, SqliteStore};
 use proof_server::writer::StampWriteCoalescer;
-use proof_server::{build_router, AppState};
+use proof_server::{build_router, load_server_signer_from_seed, AppState};
 use proof_tsa::HttpTsaClient;
-use zeroize::Zeroize;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -33,7 +32,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let store: Arc<dyn ProofStore> = Arc::new(SqliteStore::open(&db_path)?);
     let writer = StampWriteCoalescer::spawn(Arc::clone(&store), 256, Duration::from_millis(2))?;
-    let signer = Arc::new(load_server_signer()?);
+    let key_id = std::env::var("MPROOF_KEY_ID").unwrap_or_else(|_| "maqam-server-v1".to_owned());
+    let signer = Arc::new(load_server_signer_from_seed(
+        key_id,
+        std::env::var("MPROOF_SIGNING_KEY_HEX").ok(),
+    )?);
     let anchor_provider: Arc<dyn AnchorProvider> = match std::env::var("MPROOF_OTS_MODE").as_deref()
     {
         Ok("calendar") => Arc::new(OtsCalendarClient::default()),
@@ -88,19 +91,4 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("proof-server listening on http://{bind_addr}");
     axum::serve(listener, app).await?;
     Ok(())
-}
-
-fn load_server_signer() -> Result<Ed25519Signer, String> {
-    let key_id = std::env::var("MPROOF_KEY_ID").unwrap_or_else(|_| "maqam-server-v1".to_owned());
-    if let Ok(mut seed_hex) = std::env::var("MPROOF_SIGNING_KEY_HEX") {
-        let decoded = hex::decode(seed_hex.trim());
-        seed_hex.zeroize();
-        let bytes = decoded.map_err(|_| "MPROOF_SIGNING_KEY_HEX must be 64-char hex".to_owned())?;
-        let mut seed: [u8; 32] = bytes
-            .try_into()
-            .map_err(|_| "MPROOF_SIGNING_KEY_HEX must decode to 32 bytes".to_owned())?;
-        Ok(Ed25519Signer::from_seed_bytes(key_id, &mut seed))
-    } else {
-        Ok(Ed25519Signer::generate(key_id))
-    }
 }

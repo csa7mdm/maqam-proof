@@ -1,4 +1,4 @@
-use proof_core::{DualDigest, Ed25519Signer, ProofReceipt, ReceiptDraft};
+use proof_core::{DualDigest, Ed25519Signer, ProofReceipt, ReceiptDraft, Signer};
 use proof_nda::{hash_nda_template, hash_party_id, NdaDraft, NdaReceipt};
 use proof_wasm::{
     hash_bytes_json, hash_nda_template_json, hash_party_id_wasm, verify_nda_receipt_json,
@@ -44,20 +44,41 @@ fn wasm_offline_receipt_and_nda_verification() {
     .expect("receipt issues");
     let receipt_json = receipt.to_canonical_json().expect("receipt json");
 
+    // Unknown key: intact=true, issued_by_maqam=false, valid=false
+    let unknown_verdict: Value = serde_json::from_str(
+        &verify_receipt_json(&receipt_json, Some(digest_json.clone()), None).expect("verifies"),
+    )
+    .expect("json");
+    assert_eq!(unknown_verdict["valid"], Value::Bool(false));
+    assert_eq!(unknown_verdict["intact"], Value::Bool(true));
+    assert_eq!(unknown_verdict["issued_by_maqam"], Value::Bool(false));
+    assert_eq!(
+        unknown_verdict["key_trust"],
+        Value::String("unknown_key".to_owned())
+    );
+
+    // White-label custom trusted key: valid=true, intact=true, issued_by_trusted_key=true, issued_by_maqam=false
+    let custom_keys = serde_json::json!({ "wasm-key": signer.public_key_hex() }).to_string();
     let ok_verdict: Value = serde_json::from_str(
-        &verify_receipt_json(&receipt_json, Some(digest_json.clone())).expect("verifies"),
+        &verify_receipt_json(&receipt_json, Some(digest_json.clone()), Some(custom_keys))
+            .expect("verifies"),
     )
     .expect("json");
     assert_eq!(ok_verdict["valid"], Value::Bool(true));
+    assert_eq!(ok_verdict["intact"], Value::Bool(true));
+    assert_eq!(ok_verdict["issued_by_trusted_key"], Value::Bool(true));
+    assert_eq!(ok_verdict["issued_by_maqam"], Value::Bool(false));
 
-    // Tampered receipt returns valid=false
+    // Tampered receipt returns valid=false & intact=false
     let mut tampered = receipt;
     tampered.created_at_unix += 1;
     let bad_verdict: Value = serde_json::from_str(
-        &verify_receipt_json(&tampered.to_canonical_json().expect("json"), None).expect("verifies"),
+        &verify_receipt_json(&tampered.to_canonical_json().expect("json"), None, None)
+            .expect("verifies"),
     )
     .expect("json");
     assert_eq!(bad_verdict["valid"], Value::Bool(false));
+    assert_eq!(bad_verdict["intact"], Value::Bool(false));
 
     // NDA verification via WASM API
     let nda_text = "Mutual NDA v1\nZero leaks.";

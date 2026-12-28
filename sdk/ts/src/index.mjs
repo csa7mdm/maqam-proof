@@ -8,6 +8,13 @@
 const CHUNK_SIZE = 64 * 1024;
 const encoder = new TextEncoder();
 
+/**
+ * Official pinned Maqam Proof signing keys (`key_id -> 64-hex Ed25519 public key`).
+ */
+export const OFFICIAL_MAQAM_KEYS = Object.freeze({
+  'maqam-cloud-prod-v1': 'd9214ee642266605a02b98b5468069b46476fafc55bc7225b6c1abe10441c3d8',
+});
+
 function toHex(bytes) {
   let out = '';
   for (let i = 0; i < bytes.length; i += 1) {
@@ -109,13 +116,15 @@ export function createMaqamProof(config) {
     return resp.json();
   }
 
-  async function verifyReceipt(receipt, file) {
+  async function verifyReceipt(receipt, file, options = {}) {
     const expectedDigest = file ? await hashFile(file) : undefined;
+    const trustedKeys = options.trustedKeys ?? config.trustedKeys;
 
     if (config.wasm && typeof config.wasm.verify_receipt_json === 'function') {
       const raw = config.wasm.verify_receipt_json(
         JSON.stringify(receipt),
         expectedDigest ? JSON.stringify(expectedDigest) : undefined,
+        trustedKeys ? JSON.stringify(trustedKeys) : undefined,
       );
       return JSON.parse(raw);
     }
@@ -123,6 +132,9 @@ export function createMaqamProof(config) {
     const payload = { receipt };
     if (expectedDigest) {
       payload.expected_digest = expectedDigest;
+    }
+    if (trustedKeys) {
+      payload.trusted_keys = trustedKeys;
     }
     const resp = await fetchFn(`${baseUrl}/v1/verify`, {
       method: 'POST',

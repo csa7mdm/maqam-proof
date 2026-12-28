@@ -14,6 +14,8 @@
     --accent: #0f766e;
     --ok-bg: #ecfdf5;
     --ok-ink: #065f46;
+    --warn-bg: #fffbeb;
+    --warn-ink: #92400e;
     --err-bg: #fef2f2;
     --err-ink: #991b1b;
   }
@@ -77,11 +79,14 @@
   .sub { color: var(--muted); margin: 0; font-size: 0.94rem; }
   .inputs { display: grid; gap: 1rem; margin-block-start: 1rem; }
   label { display: grid; gap: 0.35rem; font-weight: 600; font-size: 0.92rem; }
-  input[type="file"] {
+  input[type="file"], textarea {
     border: 1px dashed var(--line);
     border-radius: 10px;
     padding: 0.85rem;
     background: var(--bg);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.82rem;
   }
   .status {
     border-radius: 10px;
@@ -91,6 +96,7 @@
     display: none;
   }
   .status.ok { display: block; background: var(--ok-bg); color: var(--ok-ink); }
+  .status.warn { display: block; background: var(--warn-bg); color: var(--warn-ink); }
   .status.err { display: block; background: var(--err-bg); color: var(--err-ink); }
   dl { display: grid; gap: 0.65rem; margin: 1rem 0 0; }
   dl > div { border-block-start: 1px solid var(--line); padding-block-start: 0.5rem; }
@@ -118,6 +124,10 @@
         <span id="artifactLabel"></span>
         <input id="artifactInput" type="file">
       </label>
+      <label>
+        <span id="trustedKeysLabel"></span>
+        <textarea id="trustedKeysInput" rows="2" placeholder='{"custom-key-v1":"64-char-hex-ed25519-public-key"}'></textarea>
+      </label>
       <div>
         <button id="verifyBtn" class="btn btn-primary" type="button"></button>
       </div>
@@ -134,20 +144,34 @@
 (() => {
   'use strict';
 
+  const OFFICIAL_MAQAM_KEYS = Object.freeze({
+    'maqam-cloud-prod-v1': 'd9214ee642266605a02b98b5468069b46476fafc55bc7225b6c1abe10441c3d8',
+  });
+
   const STRINGS = {
     ar: {
       dir: 'rtl',
       toggle: 'English',
-      badge: 'وثيقة — تحقق أوفلاين 100% داخل المتصفح',
-      title: 'أداة التحقق المستقل من شهادة إثبات الملكية (.mproof.json)',
-      sub: 'لا يتم رفع أي ملف إلى أي خادم. يتم التحقق من بصمة SHA-256 وشجرة ميركل (RFC 6962) وتوقيع Ed25519 محلياً بالكامل.',
+      badge: 'وثيقة: تحقق أوفلاين 100% داخل المتصفح',
+      title: 'أداة التحقق المستقل من إيصال وجود المحتوى (.mproof.json)',
+      sub: 'لا يتم رفع أي ملف لأي خادم. هذا الإيصال يثبت وجود هذا المحتوى بعينه قبل وقت محدد، ولا يثبت هوية من أنشأه أو ملكيته.',
       receiptLabel: '1. اختر ملف الإيصال (.mproof.json)',
       artifactLabel: '2. (اختياري) اختر الملف الأصلي لمطابقة بصمته',
+      trustedKeysLabel: '3. (اختياري لعملاء White-Label) مفاتيح عامة موثوقة بصيغة JSON',
       verifyBtn: 'تحقق أوفلاين الآن',
       needReceipt: 'يرجى اختيار ملف إيصال .mproof.json أولاً.',
-      okMsg: 'تم التحقق بنجاح — الإيصال سليم وموثّق تشفيرياً.',
+      okMaqamMsg: 'سليم وموثّق: الإيصال لم يتغير وموقّع بمفتاح مقام الرسمي المثبّت. يثبت وجود هذا المحتوى بعينه قبل وقت محدد فقط (لا يثبت من أنشأه أو يملكه).',
+      okCustomMsg: 'سليم وموثّق بمفتاح White-Label مخصص (ليس مفتاح مقام الرسمي). يثبت وجود هذا المحتوى بعينه قبل وقت محدد فقط.',
+      warnUnknownMsg: 'تحذير: الإيصال سليم داخلياً لكنه غير صادر عن مقام (مفتاح توقيع غير معروف وغير مثبّت).',
+      warnBrowserMsg: 'تحذير: البصمة وميركل سليمان لكن المتصفح لا يدعم WebCrypto Ed25519 للتحقق من التوقيع.',
+      errForgedMsg: 'تحذير أمني: معرّف المفتاح (key_id) مزوّر ولا يطابق المفتاح العام المثبّت!',
       failPrefix: 'فشل التحقق: ',
       fields: {
+        intact: 'سلامة المحتوى (intact)',
+        issuedByMaqam: 'صادر عن مقام (issued_by_maqam)',
+        anchorState: 'حالة التثبيت العام',
+        timestampStatus: 'حالة الطابع الزمني (RFC 3161)',
+        claimScope: 'نطاق الإثبات',
         receiptId: 'معرّف الإيصال',
         schema: 'إصدار المخطط',
         issuedAt: 'تاريخ الإصدار (UTC)',
@@ -155,26 +179,49 @@
         sha256: 'بصمة SHA-256',
         blake3: 'بصمة BLAKE3',
         merkleRoot: 'جذر ميركل (RFC 6962)',
-        algorithm: 'خوارزمية التوقيع',
+        algorithm: 'خوارزمية التوقيع والمفتاح',
         sigCheck: 'التحقق من التوقيع الرقمي',
       },
+      yes: 'نعم',
+      no: 'لا',
       none: 'لا يوجد',
       sigOk: 'سليم (Ed25519)',
-      sigUnsupportedBrowser: 'تم التحقق من البصمة وميركل (المتصفح لا يدعم WebCrypto Ed25519)',
+      sigUnsupportedBrowser: 'غير متحقق (المتصفح لا يدعم WebCrypto Ed25519)',
+      keyOfficial: 'نعم (مفتاح مقام الرسمي المثبّت)',
+      keyCustom: 'لا (موقّع بمفتاح White-Label مخصص)',
+      keyUnknown: 'لا (مفتاح غير معروف)',
+      keyForged: 'لا (مفتاح مزوّر: key_id لا يطابق المفتاح المثبّت)',
+      anchorSigned: 'موقّع (signed)',
+      anchorWaiting: 'بانتظار التثبيت العام (حتى ساعة)',
+      anchorPending: 'معلّق في التقويم (calendar pending — غير مؤكد بعد)',
+      anchorConfirmed: 'مؤكد في بيتكوين (confirmed in Bitcoin)',
+      tsaNone: 'لا يوجد',
+      tsaUnchecked: 'غير مفحوص بشهادة (not certificate-checked)',
+      scopeText: 'يثبت وجود هذا المحتوى بعينه قبل وقت محدد، ولا يثبت هوية من أنشأه أو ملكيته.',
     },
     en: {
       dir: 'ltr',
       toggle: 'العربية',
-      badge: 'Maqam Proof — 100% Offline Browser Verifier',
-      title: 'Standalone Proof-of-Creation Receipt Verifier (.mproof.json)',
-      sub: 'Zero files ever leave your device. Verifies SHA-256 digest, RFC 6962 Merkle proof, and Ed25519 signature locally.',
+      badge: 'Maqam Proof: 100% Offline Browser Verifier',
+      title: 'Standalone Content-Existence Receipt Verifier (.mproof.json)',
+      sub: 'Zero files leave your device. Proves this exact content existed by a given time. It does not prove who created it or who owns it.',
       receiptLabel: '1. Select receipt file (.mproof.json)',
       artifactLabel: '2. (Optional) Select original artifact to cross-check digest',
+      trustedKeysLabel: '3. (Optional White-Label) Trusted public keys JSON',
       verifyBtn: 'Verify Offline Now',
       needReceipt: 'Please select a .mproof.json receipt file first.',
-      okMsg: 'VERIFIED — Receipt is cryptographically intact.',
+      okMaqamMsg: 'INTACT & ISSUED BY MAQAM: Receipt is unchanged and signed by a pinned official Maqam key. Proves this exact content existed by a given time (not who created or owns it).',
+      okCustomMsg: 'INTACT & SIGNED BY CUSTOM TRUSTED KEY (not an official Maqam key). Proves this exact content existed by a given time.',
+      warnUnknownMsg: 'WARNING: Receipt contents are intact, but it is NOT issued by Maqam (unknown signing key).',
+      warnBrowserMsg: 'WARNING: Digest & Merkle intact, but browser lacks WebCrypto Ed25519 signature verification.',
+      errForgedMsg: 'SECURITY ALERT: Forged key_id — public key does not match the pinned key!',
       failPrefix: 'Verification failed: ',
       fields: {
+        intact: 'Contents Intact (intact)',
+        issuedByMaqam: 'Issued by Maqam (issued_by_maqam)',
+        anchorState: 'Public Anchor State',
+        timestampStatus: 'Timestamp (RFC 3161)',
+        claimScope: 'What This Proves',
         receiptId: 'Receipt ID',
         schema: 'Schema Version',
         issuedAt: 'Issued At (UTC)',
@@ -182,12 +229,25 @@
         sha256: 'SHA-256 Digest',
         blake3: 'BLAKE3 Digest',
         merkleRoot: 'RFC 6962 Merkle Root',
-        algorithm: 'Signature Algorithm',
+        algorithm: 'Signature Algorithm & Key ID',
         sigCheck: 'Digital Signature Check',
       },
+      yes: 'Yes',
+      no: 'No',
       none: 'None',
       sigOk: 'Valid (Ed25519)',
-      sigUnsupportedBrowser: 'Digest & Merkle verified (browser lacks WebCrypto Ed25519)',
+      sigUnsupportedBrowser: 'Unverified (browser lacks WebCrypto Ed25519)',
+      keyOfficial: 'Yes (pinned official Maqam key)',
+      keyCustom: 'No (signed by white-label custom key)',
+      keyUnknown: 'No (unknown key)',
+      keyForged: 'No (FORGED key_id: public key mismatch)',
+      anchorSigned: 'signed',
+      anchorWaiting: 'waiting for public anchor (up to 1 hour)',
+      anchorPending: 'calendar pending (not yet confirmed)',
+      anchorConfirmed: 'confirmed in Bitcoin',
+      tsaNone: 'none',
+      tsaUnchecked: 'not certificate-checked',
+      scopeText: 'Proves this exact content existed by a given time. It does not prove who created it or who owns it.',
     },
   };
 
@@ -208,6 +268,7 @@
     setText('subText', s.sub);
     setText('receiptLabel', s.receiptLabel);
     setText('artifactLabel', s.artifactLabel);
+    setText('trustedKeysLabel', s.trustedKeysLabel);
     setText('verifyBtn', s.verifyBtn);
   }
 
@@ -394,13 +455,63 @@
       const key = await crypto.subtle.importKey('raw', pubBytes, { name: 'Ed25519' }, false, ['verify']);
       const valid = await crypto.subtle.verify('Ed25519', key, sigBytes, message);
       if (!valid) throw new Error('Ed25519 signature invalid');
-      return STRINGS[lang].sigOk;
+      return { verified: true, label: STRINGS[lang].sigOk };
     } catch (err) {
       if (err && err.name === 'NotSupportedError') {
-        return STRINGS[lang].sigUnsupportedBrowser;
+        return { verified: false, label: STRINGS[lang].sigUnsupportedBrowser };
       }
       throw err;
     }
+  }
+
+  function parseCustomKeys() {
+    const raw = document.getElementById('trustedKeysInput').value.trim();
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Trusted keys must be a JSON object mapping key_id to 64-hex public key');
+    }
+    const out = {};
+    for (const [kid, pk] of Object.entries(parsed)) {
+      if (Object.prototype.hasOwnProperty.call(OFFICIAL_MAQAM_KEYS, kid)) {
+        throw new Error(`Custom key cannot override official key_id: ${kid}`);
+      }
+      if (typeof pk !== 'string' || !/^[0-9a-fA-F]{64}$/.test(pk)) {
+        throw new Error(`Invalid 64-hex Ed25519 public key for ${kid}`);
+      }
+      out[kid] = pk.toLowerCase();
+    }
+    return out;
+  }
+
+  function checkPinnedKey(signature, customKeys) {
+    const kid = String(signature.key_id || '');
+    const pk = String(signature.public_key_hex || '').toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(OFFICIAL_MAQAM_KEYS, kid)) {
+      return OFFICIAL_MAQAM_KEYS[kid] === pk ? 'official_match' : 'key_id_forged';
+    }
+    if (Object.prototype.hasOwnProperty.call(customKeys, kid)) {
+      return customKeys[kid] === pk ? 'trusted_custom_match' : 'key_id_forged';
+    }
+    return 'unknown_key';
+  }
+
+  function deriveHonestAnchorState(receipt, s) {
+    const anchors = Array.isArray(receipt.anchors) ? receipt.anchors : [];
+    if (anchors.length > 0) {
+      // Only treat as Bitcoin-confirmed if raw OTS proof bytes carry header magic + Bitcoin attestation tag
+      const btcTag = '000588960d73d71901';
+      const otsMagic = '004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e89294';
+      const hasBtc = anchors.some((a) => {
+        const hex = String(a && a.proof_hex ? a.proof_hex : '').toLowerCase();
+        return hex.startsWith(otsMagic) && hex.includes(btcTag);
+      });
+      return hasBtc ? s.anchorConfirmed : s.anchorPending;
+    }
+    if (!receipt.merkle) {
+      return s.anchorWaiting;
+    }
+    return s.anchorSigned;
   }
 
   function renderDetails(rows) {
@@ -418,9 +529,9 @@
     }
   }
 
-  function showStatus(ok, message) {
+  function showStatus(level, message) {
     const box = document.getElementById('statusBox');
-    box.className = ok ? 'status ok' : 'status err';
+    box.className = `status ${level}`;
     box.textContent = message;
   }
 
@@ -429,11 +540,12 @@
     const receiptFile = document.getElementById('receiptInput').files[0];
     const artifactFile = document.getElementById('artifactInput').files[0];
     if (!receiptFile) {
-      showStatus(false, s.needReceipt);
+      showStatus('err', s.needReceipt);
       return;
     }
 
     try {
+      const customKeys = parseCustomKeys();
       const receipt = JSON.parse(await receiptFile.text());
       if (receipt.schema_version !== 'mproof.v1') {
         throw new Error('Unsupported schema_version');
@@ -458,15 +570,43 @@
         await verifyMerkle(receipt.merkle, receipt.digest);
       }
 
-      const sigStatus = await verifyEd25519(receipt);
+      const sigResult = await verifyEd25519(receipt);
+      const keyTrust = checkPinnedKey(receipt.signature, customKeys);
       const issuedDate = new Intl.DateTimeFormat(lang, {
         dateStyle: 'medium',
         timeStyle: 'medium',
         timeZone: 'UTC',
       }).format(new Date(receipt.created_at_unix * 1000));
 
-      showStatus(true, s.okMsg);
+      const anchorLabel = deriveHonestAnchorState(receipt, s);
+      const tsaLabel =
+        Array.isArray(receipt.timestamps) && receipt.timestamps.length > 0
+          ? s.tsaUnchecked
+          : s.tsaNone;
+
+      let keyLabel = s.keyUnknown;
+      if (keyTrust === 'official_match') keyLabel = s.keyOfficial;
+      else if (keyTrust === 'trusted_custom_match') keyLabel = s.keyCustom;
+      else if (keyTrust === 'key_id_forged') keyLabel = s.keyForged;
+
+      if (keyTrust === 'key_id_forged') {
+        showStatus('err', s.errForgedMsg);
+      } else if (!sigResult.verified) {
+        showStatus('warn', s.warnBrowserMsg);
+      } else if (keyTrust === 'official_match') {
+        showStatus('ok', s.okMaqamMsg);
+      } else if (keyTrust === 'trusted_custom_match') {
+        showStatus('ok', s.okCustomMsg);
+      } else {
+        showStatus('warn', s.warnUnknownMsg);
+      }
+
       renderDetails([
+        [s.fields.intact, sigResult.verified ? s.yes : s.sigUnsupportedBrowser, false],
+        [s.fields.issuedByMaqam, keyLabel, false],
+        [s.fields.anchorState, anchorLabel, false],
+        [s.fields.timestampStatus, tsaLabel, false],
+        [s.fields.claimScope, s.scopeText, false],
         [s.fields.receiptId, String(receipt.receipt_id), true],
         [s.fields.schema, String(receipt.schema_version), true],
         [s.fields.issuedAt, issuedDate, false],
@@ -475,10 +615,10 @@
         [s.fields.blake3, String(receipt.digest.blake3), true],
         [s.fields.merkleRoot, receipt.merkle ? String(receipt.merkle.root) : s.none, true],
         [s.fields.algorithm, `${receipt.signature.alg} (${receipt.signature.key_id})`, true],
-        [s.fields.sigCheck, sigStatus, false],
+        [s.fields.sigCheck, sigResult.label, false],
       ]);
     } catch (err) {
-      showStatus(false, s.failPrefix + (err instanceof Error ? err.message : String(err)));
+      showStatus('err', s.failPrefix + (err instanceof Error ? err.message : String(err)));
       renderDetails([]);
     }
   }

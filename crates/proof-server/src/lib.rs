@@ -15,12 +15,45 @@ pub mod writer;
 use std::sync::Arc;
 
 use axum::Router;
-use proof_core::{AnchorProvider, Signer, TimestampAuthority};
+use proof_core::{AnchorProvider, Ed25519Signer, Signer, TimestampAuthority};
+use zeroize::Zeroize;
 
 use crate::auth::RateLimiter;
 use crate::metrics::MetricsRegistry;
 use crate::store::ProofStore;
 use crate::writer::StampWriteCoalescer;
+
+/// Loads the server's Ed25519 signing key strictly from `MPROOF_SIGNING_KEY_HEX`.
+///
+/// Refuses to start when the key is missing, empty, or malformed so a restart can
+/// never silently rotate to an ephemeral key. Never includes key material in errors.
+///
+/// # Errors
+/// Returns a static/safe error string if `seed_hex_opt` is missing or not valid 64-char hex.
+pub fn load_server_signer_from_seed(
+    key_id: String,
+    seed_hex_opt: Option<String>,
+) -> Result<Ed25519Signer, String> {
+    let Some(mut seed_hex) = seed_hex_opt else {
+        return Err(
+            "MPROOF_SIGNING_KEY_HEX is required in server mode (refusing to generate an ephemeral key)"
+                .to_owned(),
+        );
+    };
+    let trimmed = seed_hex.trim();
+    if trimmed.is_empty() {
+        seed_hex.zeroize();
+        return Err("MPROOF_SIGNING_KEY_HEX must not be empty".to_owned());
+    }
+    let decoded = hex::decode(trimmed);
+    seed_hex.zeroize();
+    let mut bytes = decoded.map_err(|_| "MPROOF_SIGNING_KEY_HEX must be 64-char hex".to_owned())?;
+    let seed_result: Result<[u8; 32], _> = bytes.as_slice().try_into();
+    bytes.zeroize();
+    let mut seed =
+        seed_result.map_err(|_| "MPROOF_SIGNING_KEY_HEX must decode to 32 bytes".to_owned())?;
+    Ok(Ed25519Signer::from_seed_bytes(key_id, &mut seed))
+}
 
 /// Shared application state injected into Axum handlers.
 pub struct AppState {

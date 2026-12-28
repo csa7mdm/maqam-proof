@@ -46,10 +46,38 @@ export interface NdaReceipt {
   signature: SignatureBundle;
 }
 
+export type KeyTrust =
+  | 'official_match'
+  | 'trusted_custom_match'
+  | 'key_id_forged'
+  | 'unknown_key';
+
+export type AnchorState =
+  | 'signed'
+  | 'waiting for public anchor'
+  | 'calendar pending'
+  | 'confirmed in Bitcoin';
+
+export type TimestampStatus =
+  | 'none'
+  | 'not certificate-checked'
+  | 'certificate-verified';
+
 export interface VerifyVerdict {
   valid: boolean;
+  intact: boolean;
+  issued_by_maqam: boolean;
+  issued_by_trusted_key: boolean;
+  key_trust: KeyTrust;
+  anchor_state: AnchorState;
+  timestamp_status: TimestampStatus;
+  claim_scope: string;
   receipt_id: string;
   error?: string;
+}
+
+export interface VerifyOptions {
+  trustedKeys?: Record<string, string>;
 }
 
 export interface WasmBridge {
@@ -58,7 +86,11 @@ export interface WasmBridge {
     finalize_json(): string;
   };
   hash_bytes_json(bytes: Uint8Array): string;
-  verify_receipt_json?(receiptJson: string, expectedDigestJson?: string): string;
+  verify_receipt_json?(
+    receiptJson: string,
+    expectedDigestJson?: string,
+    trustedKeysJson?: string,
+  ): string;
   verify_nda_receipt_json?(
     ndaJson: string,
     expectedArtifactJson?: string,
@@ -75,6 +107,7 @@ export interface MaqamProofConfig {
   apiKey?: string;
   wasm?: WasmBridge;
   hasher?: (input: BinaryInput) => Promise<DualDigest>;
+  trustedKeys?: Record<string, string>;
   fetchImpl?: typeof fetch;
 }
 
@@ -97,13 +130,18 @@ export interface MaqamProofClient {
     receipt: ProofReceipt;
     batch_root: string | null;
   }>;
-  verifyReceipt(receipt: ProofReceipt, file?: BinaryInput): Promise<VerifyVerdict>;
+  verifyReceipt(
+    receipt: ProofReceipt,
+    file?: BinaryInput,
+    options?: VerifyOptions,
+  ): Promise<VerifyVerdict>;
   signNda(input: SignNdaInput): Promise<{
     tenant_id: string;
     receipt: NdaReceipt;
   }>;
 }
 
+export const OFFICIAL_MAQAM_KEYS: Readonly<Record<string, string>>;
 export function canonicalizeNdaText(raw: string): string;
 export function hashPartyId(salt: string, rawPartyId: string): Promise<string>;
 export function createMaqamProof(config: MaqamProofConfig): MaqamProofClient;
