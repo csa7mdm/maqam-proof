@@ -873,6 +873,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "maqam-proof-core"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "ed25519-dalek",
+ "hex",
+ "rand_core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "zeroize",
+]
+
+[[package]]
 name = "matchit"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1072,7 +1087,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "hex",
- "proof-core",
+ "maqam-proof-core",
  "proof-nda",
  "proof-ots",
  "proof-tsa",
@@ -1081,26 +1096,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "proof-core"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "ed25519-dalek",
- "hex",
- "rand_core",
- "serde",
- "serde_json",
- "sha2",
- "thiserror",
- "zeroize",
-]
-
-[[package]]
 name = "proof-nda"
 version = "0.1.0"
 dependencies = [
  "hex",
- "proof-core",
+ "maqam-proof-core",
  "serde",
  "serde_json",
  "sha2",
@@ -1111,7 +1111,7 @@ name = "proof-ots"
 version = "0.1.0"
 dependencies = [
  "hex",
- "proof-core",
+ "maqam-proof-core",
  "sha2",
  "ureq",
 ]
@@ -1124,7 +1124,7 @@ dependencies = [
  "hex",
  "hmac",
  "http-body-util",
- "proof-core",
+ "maqam-proof-core",
  "proof-nda",
  "proof-ots",
  "proof-tsa",
@@ -1145,8 +1145,8 @@ dependencies = [
  "cms",
  "der",
  "hex",
+ "maqam-proof-core",
  "p256",
- "proof-core",
  "rand_core",
  "rsa",
  "sha2",
@@ -1158,7 +1158,7 @@ dependencies = [
 name = "proof-wasm"
 version = "0.1.0"
 dependencies = [
- "proof-core",
+ "maqam-proof-core",
  "proof-nda",
  "serde",
  "serde_json",

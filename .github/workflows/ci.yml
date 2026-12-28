@@ -41,7 +41,7 @@ jobs:
         run: node ops/verify.mjs
 
       - name: Run reproducible release core benchmarks
-        run: cargo run --release --example bench_suite -p proof-core
+        run: cargo run --release --example bench_suite -p maqam-proof-core
 
       - name: Run reproducible 2,000-req disk-SQLite Shark Tank benchmark
         run: cargo run --release --example shark_tank -p proof-server

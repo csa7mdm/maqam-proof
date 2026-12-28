@@ -1,11 +1,17 @@
 [package]
-name = "proof-core"
+name = "maqam-proof-core"
 description = "Zero-knowledge cryptographic digest, RFC 6962 Merkle tree, crypto-agile signer traits, and LTV ProofReceipt v1 engine for Maqam Proof"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+readme = "../../README.md"
+keywords = ["cryptography", "merkle", "timestamp", "rfc6962", "ed25519"]
+categories = ["cryptography", "authentication"]
+
+[lib]
+name = "proof_core"
 
 [lints]
 workspace = true

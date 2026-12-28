@@ -14,7 +14,7 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/maqam-lab/maqam-proof"
+repository = "https://github.com/csa7mdm/maqam-proof"
 rust-version = "1.82"
 
 [workspace.lints.rust]
@@ -35,7 +35,7 @@ hex = "0.4"
 hmac = "0.12"
 http-body-util = "0.1"
 p256 = { version = "0.13", features = ["ecdsa"] }
-proof-core = { path = "crates/proof-core", default-features = false }
+proof-core = { package = "maqam-proof-core", path = "crates/proof-core", default-features = false }
 proof-nda = { path = "crates/proof-nda" }
 proof-ots = { path = "crates/proof-ots" }
 proof-tsa = { path = "crates/proof-tsa" }
