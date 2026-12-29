@@ -8,6 +8,7 @@
 [![WASM](https://img.shields.io/badge/WASM-wasm32--unknown--unknown-654ff0.svg)](crates/proof-wasm)
 [![Verify Harness](https://img.shields.io/badge/ops%2Fverify.mjs-8%2F8%20PASS-brightgreen.svg)](ops/verify.mjs)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/csa7mdm/maqam-proof/badge)](https://scorecard.dev/viewer/?uri=github.com/csa7mdm/maqam-proof)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18985/badge)](https://www.bestpractices.dev/projects/18985)
 [![GitHub stars](https://img.shields.io/github/stars/csa7mdm/maqam-proof.svg)](https://github.com/csa7mdm/maqam-proof/stargazers)
 
 **Maqam Proof (وثيقة)** is a zero-upload, white-label **timestamping and content-existence engine** written in **Rust + WebAssembly**. It produces self-contained `.mproof.json` receipts and printable bilingual **AR/EN** certificates that can be checked **offline**, even if our servers disappear.
