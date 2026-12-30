@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use maqam-proof in your research or production systems, please cite the Zenodo preprint and software below."
+type: software
+title: "Maqam-Proof: Zero-Upload Dual-Digest Timestamping and Offline WASM Receipt Verification"
+version: 0.1.0
+date-released: 2026-12-30
+license: Apache-2.0
+repository-code: "https://github.com/csa7mdm/maqam-proof"
+url: "https://csa7mdm.github.io/maqam-proof/"
+doi: 10.5281/zenodo.25781661
+authors:
+  - family-names: "Mustafa"
+    given-names: "Ahmed"
+    orcid: "https://orcid.org/0009-0008-4703-9689"
+    affiliation: "Maqam, Cairo, Egypt"
+preferred-citation:
+  type: article
+  title: "Maqam-Proof: Zero-Upload Dual-Digest Timestamping and Offline WASM Receipt Verification"
+  authors:
+    - family-names: "Mustafa"
+      given-names: "Ahmed"
+      orcid: "https://orcid.org/0009-0008-4703-9689"
+  year: 2026
+  month: 12
+  doi: 10.5281/zenodo.25781661
+  url: "https://zenodo.org/records/25781661"

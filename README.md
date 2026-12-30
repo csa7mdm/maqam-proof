@@ -3,6 +3,7 @@
 **Show that a file existed by a given time, without uploading it.**
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-0f766e.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25781661.svg)](https://doi.org/10.5281/zenodo.25781661)
 [![Rust](https://img.shields.io/badge/Rust-1.82%2B-orange.svg)](Cargo.toml)
 [![Unsafe Code](https://img.shields.io/badge/unsafe__code-forbid-brightgreen.svg)](Cargo.toml)
 [![WASM](https://img.shields.io/badge/WASM-wasm32--unknown--unknown-654ff0.svg)](crates/proof-wasm)
