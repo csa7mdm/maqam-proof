@@ -152,11 +152,11 @@ Part of the zero-bloat, production-hardened AI infrastructure suite built by [Ah
 | :--- | :--- | :--- |
 | [mizan](https://github.com/csa7mdm/mizan) | 94% fewer prefix tokens across 5 AI coding agents (Node 24 + SQLite FTS5 MCP) | `npx mizan-os` |
 | [a2a-gateway](https://github.com/csa7mdm/a2a-gateway) | 973.6 RPS in 13.5 MB RAM Rust A2A v1.0 + MCP 2.0 edge gateway | `cargo install a2a-gateway` |
-| [DotNetDevMCP](https://github.com/csa7mdm/DotNetDevMCP) | 32 Roslyn compiler-backed .NET 10 tools for AI coding agents | `dotnet tool install -g DotNetDevMCP` |
+| [DotNetDevMCP](https://github.com/csa7mdm/DotNetDevMCP) | 38 Roslyn compiler-backed .NET 10 tools (v0.6.0, Official MCP Registry) | `dotnet tool install -g DotNetDevMCP` |
 | [langextract-core](https://github.com/csa7mdm/langextract-core) | 153x faster zero-unsafe Rust source grounding (Arabic + CJK) | `pip install langextract-core` |
 | [maqam-proof](https://github.com/csa7mdm/maqam-proof) *(this repo)* | Zero-upload timestamp receipts, checked offline (Rust + WASM + RFC 3161) | [maqam.dev](https://maqam.dev) |
 | [maqam-pulse](https://github.com/csa7mdm/maqam-pulse) | 801 KB pure-Rust zero-crate Win11 calm monitor & WASAPI spectrum | [Releases](https://github.com/csa7mdm/maqam-pulse/releases) |
 | [rust-dev-mcp](https://github.com/csa7mdm/rust-dev-mcp) | 331.5 KB pure-Rust zero-dep MCP server for Rust codebases | `cargo install rust-dev-mcp` |
 
-Built in Cairo by [Ahmed Mustafa](https://github.com/csa7mdm) · [maqam.dev](https://maqam.dev)
+Built in Cairo by [Ahmed Mustafa](https://github.com/csa7mdm) ([ORCID](https://orcid.org/0009-0008-4703-9689)) · [maqam.dev](https://maqam.dev) · [Advisory & Architecture Sprints](https://maqam.dev/advisory.html) · Preprints: [langextract-core DOI](https://doi.org/10.5281/zenodo.25780870) · [maqam-proof DOI](https://doi.org/10.5281/zenodo.25781661)
 <!-- maqam-suite:end -->
